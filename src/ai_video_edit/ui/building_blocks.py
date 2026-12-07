@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Small UI building blocks: the title, uploads, video and photo frames, the status line."""
+"""Small UI building blocks: the title, section headings, uploads, video and photo frames, the seed fields, the status line."""
 import base64
 from pathlib import Path
 from typing import Awaitable, Callable, Optional, Tuple
@@ -9,7 +9,7 @@ from nicegui import run as nicegui_run
 from PIL import UnidentifiedImageError
 
 from ai_video_edit.core.paths import new_work_file, to_url
-from ai_video_edit.core.types import MIN_IMAGE_SIDE
+from ai_video_edit.core.types import DEFAULT_SEED, MIN_IMAGE_SIDE, SEED_MAX
 from ai_video_edit.core.uploads import image_size, prepare_upload
 from ai_video_edit.ui.helpers import PRIMARY_COLOR
 
@@ -22,6 +22,7 @@ LOGO_SVG = LOGO_SVG[LOGO_SVG.index("<svg"):]  # without the license comment, whi
 LOGO_URI = "data:image/svg+xml;base64," + base64.b64encode(LOGO_SVG.encode()).decode()
 
 VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
+CARD_CLASSES = "w-full q-pa-md gap-2"
 
 
 class UploadRejected(ValueError):
@@ -39,6 +40,38 @@ def apply_dark_theme() -> None:
     """Dark mode in this app's colours: dark_page is the page background, dark that of cards and other surfaces."""
     ui.dark_mode().enable()
     ui.colors(primary=PRIMARY_COLOR, dark="#111111", dark_page="#000000")
+
+
+def section_title(text: str) -> None:
+    ui.label(text).classes("text-sm text-weight-bold").style(f"color: {PRIMARY_COLOR}")
+
+
+def hint(text: str) -> None:
+    ui.label(text).classes("text-xs text-gray-400")
+
+
+def info_button(text: str) -> None:
+    with ui.button(icon="info").props("flat round dense size=sm").classes("text-gray-400"):
+        with ui.menu():
+            ui.label(text).classes("text-xs q-pa-sm").style("max-width: 280px")
+
+
+class SeedFields:
+    """The seed and the switch that makes every generation draw a new one."""
+
+    def __init__(self, randomize: bool = False) -> None:
+        with ui.row().classes("w-full items-center gap-4"):
+            self.seed = ui.number(label="Seed", value=DEFAULT_SEED, min=0, max=SEED_MAX, format="%d").props("outlined dark").classes("flex-1")
+            self.randomize = ui.switch("Randomize seed", value=randomize).classes("flex-1")
+
+    def value(self) -> Optional[int]:
+        """The seed to generate with; None for a random one."""
+        seed = self.seed.value
+        return None if self.randomize.value or seed is None else int(seed)
+
+    def show(self, seed: int) -> None:
+        """Shows the seed a generation used, so it can be repeated."""
+        self.seed.value = seed
 
 
 async def _save(file, default_suffix: str) -> Path:
@@ -167,14 +200,19 @@ def attach_file_picker(box: ui.element, save: Callable[[object], Awaitable[str]]
 
 
 class PhotoSlot:
-    """A click-to-upload photo box. `path` is the chosen file's local path (or None); clear() removes the photo."""
+    """
+    A click-to-upload photo box. `path` is the chosen file's local path (or
+    None); clear() removes the photo. on_change, if given, gets the new path
+    (None when removed).
+    """
 
-    def __init__(self) -> None:
+    def __init__(self, placeholder: str = "Click to upload a photo", on_change: Optional[Callable[[Optional[str]], None]] = None) -> None:
         self.path: Optional[str] = None
+        self._on_change = on_change
         with ui.column().classes("w-full gap-1 aive-photo"):
             box, self._badge = create_frame(self.clear)
             with box:
-                self._placeholder = ui.label("Click to upload a photo").classes("aive-placeholder")
+                self._placeholder = ui.label(placeholder).classes("aive-placeholder")
                 self._preview = ui.image().classes("aive-preview")
                 self._preview.set_visibility(False)
             attach_file_picker(box, save_uploaded_photo, self._show_file)
@@ -182,11 +220,15 @@ class PhotoSlot:
     def clear(self) -> None:
         self.path = None
         self._show(False)
+        if self._on_change is not None:
+            self._on_change(None)
 
     async def _show_file(self, path: str) -> None:
         self.path = path
         self._preview.set_source(to_url(path))
         self._show(True)
+        if self._on_change is not None:
+            self._on_change(path)
 
     def _show(self, has_image: bool) -> None:
         self._preview.set_visibility(has_image)

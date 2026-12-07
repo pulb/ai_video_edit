@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-Data contracts between the UI (ui/) and the model (character_swap.py), and
-MiniMax-H3's frame and canvas rules (ComfyUI's comfy_extras/nodes_minimax_h3.py).
+Data contracts between the UI (ui/) and the models (character_swap.py,
+image_to_video.py), MiniMax-H3's frame and canvas rules (ComfyUI's
+comfy_extras/nodes_minimax_h3.py) and Wan 2.2's (comfy_extras/nodes_wan.py).
 """
 import math
 from dataclasses import dataclass
@@ -29,8 +30,28 @@ DEFAULT_PROMPT = (
 )
 
 
+# Wan 2.2 image-to-video: 16 fps, 4k + 1 frames, each side a multiple of 16.
+I2V_FPS = 16
+I2V_FRAME_STEP = 4
+I2V_CANVAS_MULTIPLE = 16
+I2V_MIN_SECONDS = 1.0
+I2V_MAX_SECONDS = 10.0  # 161 frames; Wan 2.2 is trained on 81 (5 s), longer videos can loop or drift
+I2V_DEFAULT_SECONDS = 5.0
+# Generation size: the canvas has the area of (long, short) and the start image's aspect ratio, clamped to long : short.
+I2V_RESOLUTIONS = {"480p": (832, 480), "720p (slower)": (1280, 720)}
+I2V_DEFAULT_RESOLUTION = "480p"
+# Frame interpolation (RIFE): the generated frames are multiplied by this, and so is the frame rate.
+INTERPOLATIONS = (1, 2, 4)
+DEFAULT_INTERPOLATION = 2
+# Wan 2.2's own default negative prompt (its ComfyUI templates').
+DEFAULT_NEGATIVE_PROMPT = (
+    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，"
+    "多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+)
+
+
 class Quality(Enum):
-    """The two sampling recipes of the LoRA's author (see character_swap.py)."""
+    """Turbo: a model's few-step LoRA recipe; Full: its regular sampling without it (see the models' RECIPES)."""
 
     TURBO = "turbo"
     FULL = "full"
@@ -65,6 +86,27 @@ def canvas_size(width: int, height: int, resolution: str = DEFAULT_RESOLUTION) -
             max(CANVAS_MULTIPLE, round(h / CANVAS_MULTIPLE) * CANVAS_MULTIPLE))
 
 
+def i2v_frames(seconds: float) -> int:
+    """The number of frames (4k + 1, at 16 fps) for a video of about this length, within I2V_MIN/MAX_SECONDS."""
+    seconds = min(max(seconds, I2V_MIN_SECONDS), I2V_MAX_SECONDS)
+    return round(seconds * I2V_FPS / I2V_FRAME_STEP) * I2V_FRAME_STEP + 1
+
+
+def i2v_canvas_size(width: int, height: int, resolution: str = I2V_DEFAULT_RESOLUTION) -> Tuple[int, int]:
+    """
+    The generation's (width, height) for a start image of this shape: the area
+    of the resolution's (long, short), the image's aspect ratio clamped to
+    long : short (WanImageToVideo crops the image to the canvas' centre), each
+    side a multiple of 16.
+    """
+    long_side, short_side = I2V_RESOLUTIONS[resolution]
+    ratio = min(max(width / height, short_side / long_side), long_side / short_side)
+    area = long_side * short_side
+    w, h = math.sqrt(area * ratio), math.sqrt(area / ratio)
+    return (max(I2V_CANVAS_MULTIPLE, round(w / I2V_CANVAS_MULTIPLE) * I2V_CANVAS_MULTIPLE),
+            max(I2V_CANVAS_MULTIPLE, round(h / I2V_CANVAS_MULTIPLE) * I2V_CANVAS_MULTIPLE))
+
+
 @dataclass(frozen=True)
 class SwapParams:
     """One generation. seed None means a random one."""
@@ -80,12 +122,27 @@ class SwapParams:
     seed: Optional[int] = None
 
 
+@dataclass(frozen=True)
+class ImageToVideoParams:
+    """One image-to-video generation. end_image_path, if set, is the last frame; seed None means a random one."""
+
+    image_path: str
+    prompt: str
+    end_image_path: Optional[str] = None
+    negative_prompt: str = DEFAULT_NEGATIVE_PROMPT
+    seconds: float = I2V_DEFAULT_SECONDS
+    resolution: str = I2V_DEFAULT_RESOLUTION
+    quality: Quality = Quality.TURBO
+    interpolation: int = DEFAULT_INTERPOLATION
+    seed: Optional[int] = None
+
+
 class ProgressStage(Enum):
-    PREPARING = "preparing"  # converting the clip, uploading to ComfyUI
+    PREPARING = "preparing"  # converting the inputs, uploading them to ComfyUI
     QUEUED = "queued"  # waiting in ComfyUI's queue behind another generation
     LOADING = "loading"  # loading the models, encoding the prompt and the references
-    SAMPLING = "sampling"  # the sampler's steps
-    FINISHING = "finishing"  # decoding and saving the video
+    SAMPLING = "sampling"  # the samplers' steps
+    FINISHING = "finishing"  # decoding, interpolating and saving the video
 
 
 @dataclass(frozen=True)

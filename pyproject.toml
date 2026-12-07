@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ai-video-edit"
 dynamic = ["version"]
-description = "Web UI for swapping a character in a video with MiniMax-H3 and the Character Swap LoRA, run in ComfyUI"
+description = "Web UI for editing and generating videos with open models (MiniMax-H3 Character Swap, Wan 2.2 image to video), run in ComfyUI"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
@@ -34,4 +34,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # The workflow and the UI's stylesheet are installed with the app.
-"ai_video_edit" = ["data/*.json", "ui/static/*"]
+"ai_video_edit" = ["data/*/*.json", "ui/static/*"]

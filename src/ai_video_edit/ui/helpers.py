@@ -2,10 +2,13 @@
 """Constants and helpers shared by the UI."""
 import hashlib
 import os
-from typing import Optional
+from typing import Optional, Tuple
 
 from ai_video_edit.core.errors import GenerationError
-from ai_video_edit.core.types import FPS, MAX_FRAMES, MIN_FRAMES, GenerationProgress, ProgressStage, canvas_size, snap_frames
+from ai_video_edit.core.types import (
+    FPS, I2V_FPS, MAX_FRAMES, MIN_FRAMES, GenerationProgress, ProgressStage, canvas_size, i2v_canvas_size, i2v_frames,
+    snap_frames,
+)
 
 # This app's one accent colour: the UI reads its purple from here.
 PRIMARY_COLOR = "#7c3aed"
@@ -39,11 +42,11 @@ def storage_secret(password: str) -> str:
 
 
 PROGRESS_TEXT = {
-    ProgressStage.PREPARING: "Preparing the clip",
+    ProgressStage.PREPARING: "Preparing the inputs",
     ProgressStage.QUEUED: "Waiting for another generation",
     ProgressStage.LOADING: "Loading the model",
     ProgressStage.SAMPLING: "Generating",
-    ProgressStage.FINISHING: "Decoding the video",
+    ProgressStage.FINISHING: "Finishing the video",
 }
 
 
@@ -97,3 +100,15 @@ def describe_video(seconds: Optional[float], width: Optional[int], height: Optio
             swap += " at {} × {}".format(*canvas_size(width, height, resolution))
         parts.append(swap)
     return " · ".join(parts)
+
+
+def describe_i2v(image_size: Optional[Tuple[int, int]], resolution: str, seconds: float, interpolation: int) -> str:
+    """The line under the image-to-video settings: what is generated, e.g. "5.0 s: 81 frames at 832 × 480, 16 fps, interpolated to 32 fps"."""
+    frames = i2v_frames(seconds)
+    text = f"{format_duration((frames - 1) / I2V_FPS)}: {frames} frames"
+    if image_size:
+        text += " at {} × {}".format(*i2v_canvas_size(*image_size, resolution))
+    text += f", {I2V_FPS} fps"
+    if interpolation > 1:
+        text += f", interpolated to {I2V_FPS * interpolation} fps"
+    return text

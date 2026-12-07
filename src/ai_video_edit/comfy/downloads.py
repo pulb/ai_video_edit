@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-Downloads the weight files the model needs (data/models.json), so it can be
+Downloads the weight files the model needs (data/<name>/files.json), so it can be
 started on a machine that does not have them yet.
 
 Files are fetched to "<name>.part" next to their destination, in pieces over

@@ -35,12 +35,12 @@ class FakeSocket:
         pass
 
 
-def run(frames, prompt_reply=None, **kwargs):
+def run(frames, prompt_reply=None, samplers=("44",), **kwargs):
     reply = mock.Mock(json=mock.Mock(return_value=prompt_reply or {"prompt_id": "p1"}), status_code=200)
     events = []
     with mock.patch.object(client.websocket, "WebSocket", return_value=FakeSocket(frames)), \
             mock.patch.object(client.requests, "post", return_value=reply) as post:
-        pid = client.submit_workflow_and_wait({"1": {}}, "cid", "44", events.append, **kwargs)
+        pid = client.submit_workflow_and_wait({"1": {}}, "cid", samplers, events.append, **kwargs)
     return pid, events, post
 
 
@@ -64,6 +64,28 @@ class SubmitTest(unittest.TestCase):
             GenerationProgress(ProgressStage.LOADING),
             GenerationProgress(ProgressStage.SAMPLING, 1, 8),
             GenerationProgress(ProgressStage.SAMPLING, 8, 8),
+            GenerationProgress(ProgressStage.FINISHING),
+        ])
+
+    def test_two_samplers_count_on(self):
+        frames = [
+            msg("execution_start", prompt_id="p1"),
+            msg("progress", node="40", value=1, max=2, prompt_id="p1"),
+            msg("progress", node="40", value=2, max=2, prompt_id="p1"),
+            msg("executing", node="41", prompt_id="p1"),
+            msg("progress", node="41", value=1, max=2, prompt_id="p1"),
+            msg("progress", node="41", value=2, max=2, prompt_id="p1"),
+            msg("executing", node="50", prompt_id="p1"),
+            msg("progress", node="52", value=5, max=80, prompt_id="p1"),
+            msg("executing", node=None, prompt_id="p1"),
+        ]
+        _, events, _ = run(frames, samplers=("40", "41"), total_steps=4)
+        self.assertEqual(events, [
+            GenerationProgress(ProgressStage.LOADING),
+            GenerationProgress(ProgressStage.SAMPLING, 1, 4),
+            GenerationProgress(ProgressStage.SAMPLING, 2, 4),
+            GenerationProgress(ProgressStage.SAMPLING, 3, 4),
+            GenerationProgress(ProgressStage.SAMPLING, 4, 4),
             GenerationProgress(ProgressStage.FINISHING),
         ])
 

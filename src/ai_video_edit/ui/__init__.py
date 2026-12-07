@@ -10,10 +10,10 @@ do not need NiceGUI installed.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ai_video_edit.character_swap import CharacterSwapModel
+    from ai_video_edit.comfy_model import ComfyModel
 
 
-def run(model: "CharacterSwapModel") -> None:
+def run(model: "ComfyModel") -> None:
     from ai_video_edit.ui import gui
 
     gui.run(model)

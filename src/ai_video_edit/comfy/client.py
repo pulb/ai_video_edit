@@ -12,7 +12,7 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional, Sequence
 
 import requests
 import websocket
@@ -156,9 +156,10 @@ def cancel_prompt(prompt_id: str) -> None:
 def submit_workflow_and_wait(
     workflow: dict,
     client_id: str,
-    sampler_node: str,
+    sampler_nodes: Sequence[str],
     on_progress: Optional[Callable[[GenerationProgress], None]] = None,
     cancel: Optional[threading.Event] = None,
+    total_steps: Optional[int] = None,
 ) -> str:
     """
     Submits a workflow to ComfyUI and blocks (via websocket) until this
@@ -169,7 +170,11 @@ def submit_workflow_and_wait(
 
     on_progress, if given, is called (on this thread) whenever the progress
     changes: QUEUED while other jobs run first, LOADING once this one starts,
-    SAMPLING on each step of sampler_node, FINISHING after it.
+    SAMPLING on each step of sampler_nodes, FINISHING after the last of them.
+    The samplers run one after the other, each on its share of the steps
+    (as KSamplerAdvanced's start_at_step and end_at_step split them), and
+    each reports only its own share: their steps are counted on from the
+    earlier ones', out of total_steps if given.
     Setting cancel stops the prompt and raises GenerationCancelled.
     """
     last: Optional[GenerationProgress] = None
@@ -192,7 +197,7 @@ def submit_workflow_and_wait(
         prompt_id = _queue_prompt(workflow, client_id)
         give_up_at = time.time() + MAX_GENERATION_SECONDS
         stall_at: Optional[float] = None  # None while the job waits in ComfyUI's queue
-        sampled = False
+        shares: Dict[str, int] = {}  # each sampler's number of steps, once it reported
 
         while True:
             if cancel is not None and cancel.is_set():
@@ -230,16 +235,18 @@ def submit_workflow_and_wait(
             if msg_type == "execution_start":
                 report(ProgressStage.LOADING)
             elif msg_type == "progress":
-                if str(data.get("node")) == sampler_node:
-                    sampled = True
-                    report(ProgressStage.SAMPLING, data.get("value"), data.get("max"))
+                node, value, share = str(data.get("node")), data.get("value"), data.get("max")
+                if node in sampler_nodes and isinstance(value, int) and isinstance(share, int):
+                    shares[node] = share
+                    before = sum(shares.get(n, 0) for n in sampler_nodes[:sampler_nodes.index(node)])
+                    report(ProgressStage.SAMPLING, before + value, total_steps or before + share)
             elif msg_type == "executing":
                 node = data.get("node")
                 if node is None:
                     break
-                if sampled and str(node) != sampler_node:
+                if sampler_nodes[-1] in shares and str(node) not in sampler_nodes:
                     report(ProgressStage.FINISHING)
-                elif not sampled:
+                elif not shares:
                     report(ProgressStage.LOADING)
             elif msg_type == "execution_error":
                 raise GenerationError(f"ComfyUI error: {data.get('exception_message', 'Unknown error')}".strip())

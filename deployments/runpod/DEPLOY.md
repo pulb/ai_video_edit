@@ -16,10 +16,11 @@ Every build is tagged `sha-<short commit>`, builds of `main` also `latest`, and
 tag builds the tag. To try a branch, run the workflow on it (GitHub: Actions →
 Build Docker image → Run workflow) and use the `sha-` tag it pushes.
 
-The model runs in ComfyUI inside the Pod. The image holds no weights: at start
-the app downloads the missing files (about 42 GB, listed in
-`src/ai_video_edit/data/models.json`) from Hugging Face, checks their SHA-256 and
-then starts ComfyUI. The page's header shows the download and start-up
+The model runs in ComfyUI inside the Pod; `MODEL_WORKFLOW` chooses which
+(see *Settings*). The image holds no weights: at start the app downloads the
+model's missing files (about 42 GB for `character_swap`, 38 GB for
+`wan22_i2v`, listed in `src/ai_video_edit/data/<name>/files.json`) from
+Hugging Face, checks their SHA-256 and then starts ComfyUI. The page's header shows the download and start-up
 progress; *Generate* is enabled once ComfyUI is ready.
 
 ## Pod setup
@@ -27,10 +28,11 @@ progress; *Generate* is enabled once ComfyUI is ready.
 1. Create a Pod from the image, exposing HTTP port `7860`. Choose a GPU with
    at least 48 GB of VRAM (80 GB lets the app keep every weight on the GPU)
    and filter the Pod's hosts by CUDA version 13.0 or newer: the image's
-   PyTorch is a CUDA 13 build, which ComfyUI needs for the int8 weights' fast
-   kernels. Give the container at least 64 GB of RAM.
+   PyTorch is a CUDA 13 build, which ComfyUI needs for MiniMax-H3's int8
+   weights' fast kernels. Give the container at least 64 GB of RAM.
 2. Set the Pod's volume mount path to `/home/user/app/models`
-   (`--volume-mount-path` with `runpodctl`) with at least 50 GB, so the
+   (`--volume-mount-path` with `runpodctl`) with at least 50 GB (90 GB to
+   switch between both models), so the
    weights are downloaded once. RunPod mounts the volume at `/workspace` by
    default, which leaves the weights on the container disk, and that is wiped
    whenever the Pod stops or restarts. The Pod's own volume disk keeps them
@@ -42,29 +44,41 @@ progress; *Generate* is enabled once ComfyUI is ready.
    |---|---|
    | `APP_PASSWORD` | Required. The password of the login page. RunPod's HTTP proxy is public and has no login of its own, so the app does not start without it. |
    | `HF_TOKEN` | Optional. A Hugging Face token, sent to Hugging Face only. The repositories are not gated; a token only raises the download rate limits. |
+   | `MODEL_WORKFLOW` | Optional. `wan22_i2v` for image to video; the default is `character_swap`. Not a secret. |
 
 4. Open the Pod's port 7860 and log in.
 
-The weights are under the
+MiniMax-H3's weights are under the
 [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE);
-read it before deploying.
+read it before deploying. Wan 2.2's are Apache-2.0, RIFE's MIT.
 
 ## Generation time and memory
 
-A generation runs the text encoder, then the sampler (8 steps with *Turbo*,
-20 with *Full*), then the video and audio decoders. Its time grows with the
-clip's length and the resolution; 3 to 5 seconds at 768p is the LoRA's tested
-range. The progress overlay shows the sampler's steps.
+Character swap runs the text encoder, then the sampler (8 steps with
+*Turbo*, 20 with *Full*), then the video and audio decoders. Its time grows
+with the clip's length and the resolution; 3 to 5 seconds at 768p is the
+LoRA's tested range.
+
+Image to video runs the text encoder, then the high-noise and the low-noise
+model one after the other (2 + 2 steps with *Turbo*, 10 + 10 with *Full*,
+which also samples with guidance and so takes about twice as long per step),
+then the video decoder and the frame interpolation. Its time grows with the
+duration and the resolution: 720p has 2.3 times the pixels of 480p and takes
+considerably longer.
+
+The progress overlay shows the sampling steps.
 
 Unless `COMFY_EXTRA_ARGS` is set, the app starts ComfyUI with
 `--highvram --disable-dynamic-vram` when the GPU's free memory holds the
-weights plus 20 GB, and with ComfyUI's defaults (moving weights between RAM and
-GPU as needed) otherwise. The choice is in the log.
+weights plus some headroom (20 GB for character swap, 16 GB for image to
+video), and with ComfyUI's defaults (moving weights between RAM and GPU as
+needed) otherwise. The choice is in the log.
 
 ## Settings
 
 | Variable | Default | |
 |---|---|---|
+| `MODEL_WORKFLOW` | `character_swap` | The model: `character_swap` (swap a character in a video) or `wan22_i2v` (image to video). |
 | `APP_STORAGE_SECRET` | derived from `APP_PASSWORD` | Signs the login cookie. Set it to a random value to log everyone out on restart. |
 | `AI_VIDEO_EDIT_WORK_MAX_SIZE` | `4g` | Cap of the working folder (uploads, prepared clips, results, ComfyUI's input and output), in RAM under `/dev/shm`. The oldest files are deleted first. It cannot exceed 90% of `/dev/shm`; the app warns at start if it had to lower it (`df -h /dev/shm` in the Pod shows its size). |
 | `AI_VIDEO_EDIT_WORK_DIR` | `/dev/shm/ai_video_edit` | The working folder. |
@@ -77,7 +91,7 @@ GPU as needed) otherwise. The choice is in the log.
 ## When the app cannot start
 
 The page says which part failed (a missing `APP_PASSWORD`, an invalid
-setting, ComfyUI missing); the details are in the Pod's logs. A failed
+setting or `MODEL_WORKFLOW`, ComfyUI missing); the details are in the Pod's logs. A failed
 download or a ComfyUI that does not start is shown in the page's header.
 
 ComfyUI's start in the log has an error banner saying that

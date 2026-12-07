@@ -10,7 +10,7 @@ from ai_video_edit.ui import helpers
 
 class HelpersTest(unittest.TestCase):
     def test_describe_progress(self):
-        self.assertEqual(helpers.describe_progress(GenerationProgress(ProgressStage.PREPARING), 5), "Preparing the clip… · 0:05")
+        self.assertEqual(helpers.describe_progress(GenerationProgress(ProgressStage.PREPARING), 5), "Preparing the inputs… · 0:05")
         sampling = GenerationProgress(ProgressStage.SAMPLING, 3, 8)
         self.assertEqual(helpers.describe_progress(sampling, 75), "Generating: step 3 of 8 · 1:15")
         self.assertEqual(helpers.describe_progress(sampling, 1, cancelling=True), "Cancelling… · 0:01")
@@ -29,6 +29,13 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(helpers.describe_video(20, 1080, 1920, "576p (faster)"),
                          "20.0 s · 1080 × 1920 · swaps the first 13.7 s at 576 × 1024")
         self.assertEqual(helpers.describe_video(1, None, None, "768p"), "1.0 s")
+
+    def test_describe_i2v(self):
+        self.assertEqual(helpers.describe_i2v(None, "480p", 5, 1), "5.0 s: 81 frames, 16 fps")
+        self.assertEqual(helpers.describe_i2v((1920, 1080), "480p", 5, 2),
+                         "5.0 s: 81 frames at 832 × 480, 16 fps, interpolated to 32 fps")
+        self.assertEqual(helpers.describe_i2v((1000, 1000), "720p (slower)", 10, 4),
+                         "10.0 s: 161 frames at 960 × 960, 16 fps, interpolated to 64 fps")
 
     def test_storage_secret(self):
         with mock.patch.dict(os.environ, {}, clear=True):

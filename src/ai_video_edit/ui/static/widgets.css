@@ -97,7 +97,7 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
-/* The character's photo: a portrait needs no full-width frame. */
+/* Photo uploads: a portrait needs no full-width frame. */
 .aive-photo {
     max-width: 280px;
 }

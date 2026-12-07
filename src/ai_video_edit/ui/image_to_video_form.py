@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The image-to-video model's inputs: the start image, an optional last image, the prompt and the settings."""
+from typing import List, Optional, Tuple
+
+from nicegui import ui
+
+from ai_video_edit.core.errors import GenerationError
+from ai_video_edit.core.types import (
+    DEFAULT_INTERPOLATION, DEFAULT_NEGATIVE_PROMPT, I2V_DEFAULT_RESOLUTION, I2V_DEFAULT_SECONDS, I2V_FPS, I2V_MAX_SECONDS,
+    I2V_MIN_SECONDS, I2V_RESOLUTIONS, MIN_IMAGE_SIDE, ImageToVideoParams, Quality,
+)
+from ai_video_edit.core.uploads import image_size
+from ai_video_edit.ui.building_blocks import CARD_CLASSES, PhotoSlot, SeedFields, hint, info_button, section_title
+from ai_video_edit.ui.helpers import describe_i2v
+
+START_HINT = (
+    f"The first frame of the video, at least {MIN_IMAGE_SIDE} × {MIN_IMAGE_SIDE} pixels. The video takes its aspect "
+    "ratio, up to 16:9 either way; a wider or taller image is cropped to its centre."
+)
+END_HINT = "Optional: the frame the video ends on. Without it, the video ends wherever the motion leads."
+PROMPT_HINT = (
+    "Describe what happens: the motion of the subject and of the camera, e.g. \"the woman turns to the camera and "
+    "smiles, slow push-in\". English and Chinese work best."
+)
+NEGATIVE_HINT = "What to avoid. Only used with Full quality: Turbo samples without guidance."
+QUALITY_OPTIONS = {
+    Quality.TURBO.value: "Turbo (4 steps)",
+    Quality.FULL.value: "Full (20 steps, much slower)",
+}
+INTERPOLATION_OPTIONS = {
+    1: f"Off ({I2V_FPS} fps)",
+    2: f"2× ({2 * I2V_FPS} fps)",
+    4: f"4× ({4 * I2V_FPS} fps)",
+}
+INTERPOLATION_INFO = (
+    f"Wan 2.2 generates {I2V_FPS} frames per second. Frame interpolation (RIFE) adds frames between them for "
+    "smoother motion; it takes a few seconds and does not change the length."
+)
+DURATION_INFO = "Wan 2.2 is trained on 5-second videos; longer ones can loop or drift."
+
+
+class ImageToVideoForm:
+    """Builds the input cards at the current position; params() reads them."""
+
+    result_placeholder = "The generated video appears here"
+    download_stem = "image_to_video"
+
+    def __init__(self) -> None:
+        self._start_size: Optional[Tuple[int, int]] = None
+        with ui.card().classes(CARD_CLASSES):
+            section_title("Start image")
+            hint(START_HINT)
+            self.start = PhotoSlot("Click to upload the start image", on_change=self._on_start_image)
+
+        with ui.card().classes(CARD_CLASSES):
+            section_title("Last image (optional)")
+            hint(END_HINT)
+            self.end = PhotoSlot("Click to upload the last image")
+
+        with ui.card().classes(CARD_CLASSES):
+            section_title("Prompt")
+            hint(PROMPT_HINT)
+            self.prompt = ui.textarea(label="Prompt").props("rows=4 outlined dark").classes("w-full")
+            with ui.expansion("Negative prompt").classes("w-full text-sm text-gray-400"):
+                hint(NEGATIVE_HINT)
+                self.negative_prompt = ui.textarea(value=DEFAULT_NEGATIVE_PROMPT).props("rows=3 outlined dark").classes("w-full")
+
+            section_title("Settings")
+            with ui.row().classes("w-full items-center gap-4"):
+                self.resolution = ui.select(list(I2V_RESOLUTIONS), value=I2V_DEFAULT_RESOLUTION, label="Resolution").props("outlined dark").classes("flex-1")
+                self.quality = ui.select(QUALITY_OPTIONS, value=Quality.TURBO.value, label="Quality").props("outlined dark").classes("flex-1")
+            with ui.row().classes("w-full items-center no-wrap gap-0"):
+                self.interpolation = ui.select(INTERPOLATION_OPTIONS, value=DEFAULT_INTERPOLATION, label="Frame interpolation").props("outlined dark").classes("flex-1")
+                info_button(INTERPOLATION_INFO)
+            with ui.column().classes("w-full gap-0"):
+                with ui.row().classes("w-full items-center no-wrap gap-0"):
+                    ui.label("Duration in seconds").classes("text-xs text-gray-400")
+                    info_button(DURATION_INFO)
+                self.seconds = ui.slider(min=I2V_MIN_SECONDS, max=I2V_MAX_SECONDS, step=0.5, value=I2V_DEFAULT_SECONDS).props("label-always").classes("w-full q-mt-lg")
+            self.info = ui.label().classes("text-xs text-gray-400")
+            self.seed = SeedFields(randomize=True)
+        for field in (self.resolution, self.interpolation, self.seconds):
+            field.on_value_change(lambda _: self._update_info())
+        self._update_info()
+
+    def _on_start_image(self, path: Optional[str]) -> None:
+        try:
+            self._start_size = image_size(path) if path else None
+        except OSError:  # PIL's UnidentifiedImageError included
+            self._start_size = None
+        self._update_info()
+
+    def _update_info(self) -> None:
+        self.info.set_text(describe_i2v(self._start_size, self.resolution.value, float(self.seconds.value), int(self.interpolation.value)))
+
+    def params(self) -> ImageToVideoParams:
+        """The request the inputs describe; raises GenerationError for one that cannot run."""
+        if not self.start.path:
+            raise GenerationError("Please upload a start image.")
+        if not (self.prompt.value or "").strip():
+            raise GenerationError("Please describe in the prompt what happens in the video.")
+        return ImageToVideoParams(
+            image_path=self.start.path,
+            end_image_path=self.end.path,
+            prompt=self.prompt.value,
+            negative_prompt=self.negative_prompt.value or "",
+            seconds=float(self.seconds.value),
+            resolution=self.resolution.value,
+            quality=Quality(self.quality.value),
+            interpolation=int(self.interpolation.value),
+            seed=self.seed.value(),
+        )
+
+    @staticmethod
+    def uploads(params: ImageToVideoParams) -> List[str]:
+        """The uploaded files the request uses, which the working folder's trim must keep."""
+        return [p for p in (params.image_path, params.end_image_path) if p]

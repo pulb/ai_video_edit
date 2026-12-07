@@ -17,7 +17,7 @@ import subprocess
 from typing import Dict, List, Optional, Tuple
 
 # Working memory a generation needs on top of the weights, unless the caller
-# names its own (data/models.json's vram_headroom_gb).
+# names its own (data/<name>/files.json's vram_headroom_gb).
 DEFAULT_HEADROOM_GB = 6.0
 FAST_ARGS = ["--highvram", "--disable-dynamic-vram"]
 GIB = 1024 ** 3

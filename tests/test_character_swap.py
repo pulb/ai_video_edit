@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The bundled workflow and model list, build_workflow() and CharacterSwapModel, with ComfyUI stubbed out."""
-import json
+"""The bundled workflow and file list, build_workflow() and CharacterSwapModel (with the setup comfy_model.py gives it), with ComfyUI stubbed out."""
 import os
 import tempfile
 import threading
@@ -8,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ai_video_edit import character_swap
-from ai_video_edit.character_swap import CharacterSwapModel, build_workflow, load_models
+from ai_video_edit import character_swap, comfy_model
+from ai_video_edit.character_swap import CharacterSwapModel, build_workflow
 from ai_video_edit.core.errors import GenerationError
 from ai_video_edit.core.media import PreparedClip
 from ai_video_edit.core.types import SEED_MAX, GenerationResult, ProgressStage, Quality, Soundtrack, SwapParams
@@ -19,7 +18,11 @@ SILENT = PreparedClip("/work/clip.mp4", frames=90, width=480, height=852, has_au
 
 
 def template() -> dict:
-    return json.loads(character_swap.WORKFLOW_PATH.read_text(encoding="utf-8"))
+    return comfy_model.load_data("character_swap", "workflow")
+
+
+def load_models() -> dict:
+    return comfy_model.load_data("character_swap", "files")
 
 
 def links(wf: dict) -> set:
@@ -140,7 +143,7 @@ class SetupTest(unittest.TestCase):
             status.finished.set()
             done.set()
 
-        with mock.patch.object(character_swap.downloads, "run_downloads", side_effect=fake_run), \
+        with mock.patch.object(comfy_model.downloads, "run_downloads", side_effect=fake_run), \
                 mock.patch.object(model, "_launch_comfy") as launch:
             model.start()
             done.wait(5)
@@ -148,7 +151,7 @@ class SetupTest(unittest.TestCase):
 
     def test_failed_download_is_an_error(self):
         model = CharacterSwapModel()
-        model._download_status = character_swap.downloads.DownloadStatus()
+        model._download_status = comfy_model.downloads.DownloadStatus()
         model._download_status.fail("HTTP 404")
         self.assertIn("HTTP 404", model.setup_progress().error)
 
@@ -162,8 +165,8 @@ class SetupTest(unittest.TestCase):
             model = CharacterSwapModel()
             process = mock.Mock(poll=mock.Mock(return_value=proc["poll"]))
             model._process = process
-            with mock.patch.object(character_swap.comfy_client, "is_ready", return_value=True), \
-                    mock.patch.object(character_swap.comfy_client, "missing_nodes", return_value=missing):
+            with mock.patch.object(comfy_model.comfy_client, "is_ready", return_value=True), \
+                    mock.patch.object(comfy_model.comfy_client, "missing_nodes", return_value=missing):
                 model._watch_comfy(process)
             progress = model.setup_progress()
             if error:
@@ -184,9 +187,9 @@ class GenerateTest(unittest.TestCase):
     def run_generate(self, params, **kwargs):
         model = ready_model()
         with mock.patch.object(character_swap, "prepare_clip", return_value=CLIP), \
-                mock.patch.object(character_swap.comfy_client, "upload_file", side_effect=lambda p: "up_" + Path(p).name), \
-                mock.patch.object(character_swap.comfy_client, "submit_workflow_and_wait", return_value="pid") as submit, \
-                mock.patch.object(character_swap.comfy_client, "fetch_output_video", return_value="/work/out.mp4"):
+                mock.patch.object(comfy_model.comfy_client, "upload_file", side_effect=lambda p: "up_" + Path(p).name), \
+                mock.patch.object(comfy_model.comfy_client, "submit_workflow_and_wait", return_value="pid") as submit, \
+                mock.patch.object(comfy_model.comfy_client, "fetch_output_video", return_value="/work/out.mp4"):
             result = model.generate(params, **kwargs)
         return result, submit
 
@@ -194,8 +197,9 @@ class GenerateTest(unittest.TestCase):
         stages = []
         result, submit = self.run_generate(SwapParams("v.mp4", "c.png", seed=99), on_progress=lambda p: stages.append(p.stage))
         self.assertEqual(result, GenerationResult("/work/out.mp4", 99))
-        workflow, _client_id, sampler = submit.call_args.args[:3]
-        self.assertEqual(sampler, character_swap.SAMPLER_NODE)
+        workflow, _client_id, samplers = submit.call_args.args[:3]
+        self.assertEqual(list(samplers), [character_swap.SAMPLER_NODE])
+        self.assertEqual(submit.call_args.kwargs["total_steps"], 8)
         self.assertEqual(workflow["1"]["inputs"]["file"], "up_clip.mp4")
         self.assertEqual(workflow["3"]["inputs"]["image"], "up_c.png")
         self.assertEqual(stages, [ProgressStage.PREPARING])

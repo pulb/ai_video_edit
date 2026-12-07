@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""
+Image to video (MODEL_WORKFLOW=wan22_i2v), run locally in ComfyUI: Wan 2.2
+I2V A14B, as in ComfyUI's own Wan 2.2 image-to-video templates, animating a
+start image (and, if given, towards a last image) as the prompt describes.
+The generated 16 fps frames can be multiplied by RIFE frame interpolation
+(ComfyUI's built-in FrameInterpolate) for smoother motion.
+
+Wan 2.2 A14B is two experts: the high-noise model samples the first half of
+the steps, the low-noise model the rest. data/wan22_i2v/workflow.json is the
+workflow in API format (the setup is comfy_model.py's). Its nodes: 1/2 the
+start/last image, 10/11 the high/low-noise model, 12/13 their Turbo LoRAs,
+14/15 their ModelSamplingSD3, 20 the UMT5 text encoder, 21 the VAE, 22/23 the
+prompt/negative prompt, 30 WanImageToVideo (WanFirstLastFrameToVideo with a
+last image), 40/41 the high/low-noise samplers, 50 VAEDecode, 51/52 frame
+interpolation, 53 CreateVideo, 54 SaveVideo.
+"""
+import copy
+import threading
+from typing import Callable, Optional, Tuple
+
+from ai_video_edit.comfy import client as comfy_client
+from ai_video_edit.comfy_model import ComfyModel
+from ai_video_edit.core.errors import GenerationError
+from ai_video_edit.core.types import (
+    I2V_FPS, I2V_RESOLUTIONS, INTERPOLATIONS, MIN_IMAGE_SIDE, GenerationProgress, GenerationResult, ImageToVideoParams,
+    ProgressStage, Quality, i2v_canvas_size, i2v_frames,
+)
+from ai_video_edit.core.uploads import image_size
+
+SAMPLER_NODES = ("40", "41")
+
+# (steps, cfg, sampler, scheduler); the high-noise model takes the first half
+# of the steps. Both are ComfyUI's Wan 2.2 I2V template's: Turbo with the
+# lightx2v 4-step LoRAs at 1.0, Full without them.
+RECIPES = {
+    Quality.TURBO: (4, 1.0, "euler", "simple"),
+    Quality.FULL: (20, 3.5, "euler", "simple"),
+}
+
+
+def build_workflow(
+    template: dict, image_name: str, end_image_name: Optional[str], canvas: Tuple[int, int],
+    params: ImageToVideoParams, seed: int,
+) -> dict:
+    """The API-format workflow for one generation; the names are the images' names in ComfyUI's input folder."""
+    wf = copy.deepcopy(template)
+    wf["1"]["inputs"]["image"] = image_name
+    wf["22"]["inputs"]["text"] = params.prompt.strip()
+    wf["23"]["inputs"]["text"] = params.negative_prompt.strip()
+
+    conditioning = wf["30"]
+    width, height = canvas
+    conditioning["inputs"].update(width=width, height=height, length=i2v_frames(params.seconds))
+    if end_image_name:
+        wf["2"]["inputs"]["image"] = end_image_name
+        conditioning["class_type"] = "WanFirstLastFrameToVideo"
+        conditioning["inputs"]["end_image"] = ["2", 0]
+    else:
+        del wf["2"]
+
+    steps, cfg, sampler, scheduler = RECIPES[params.quality]
+    if params.quality is Quality.FULL:
+        del wf["12"], wf["13"]
+        wf["14"]["inputs"]["model"] = ["10", 0]
+        wf["15"]["inputs"]["model"] = ["11", 0]
+    for node in SAMPLER_NODES:
+        wf[node]["inputs"].update(noise_seed=seed, steps=steps, cfg=cfg, sampler_name=sampler, scheduler=scheduler)
+    wf["40"]["inputs"]["end_at_step"] = steps // 2
+    wf["41"]["inputs"]["start_at_step"] = steps // 2
+
+    if params.interpolation > 1:
+        wf["52"]["inputs"]["multiplier"] = params.interpolation
+    else:
+        del wf["51"], wf["52"]
+        wf["53"]["inputs"]["images"] = ["50", 0]
+    wf["53"]["inputs"]["fps"] = float(I2V_FPS * params.interpolation)
+    return wf
+
+
+class ImageToVideoModel(ComfyModel):
+    name = "wan22_i2v"
+    display_name = "Wan 2.2 I2V A14B"
+    required_nodes = [
+        "WanImageToVideo", "WanFirstLastFrameToVideo", "FrameInterpolationModelLoader", "FrameInterpolate",
+        "CreateVideo", "SaveVideo",
+    ]
+    nodes_hint = "it needs a ComfyUI with built-in frame interpolation (0.47.0 or newer)."
+
+    def _check(self, params: ImageToVideoParams) -> None:
+        self._check_ready(params.seed)
+        if not params.image_path:
+            raise GenerationError("Please upload a start image.")
+        if not params.prompt.strip():
+            raise GenerationError("Please describe in the prompt what happens in the video.")
+        if params.resolution not in I2V_RESOLUTIONS:
+            raise GenerationError(f"The resolution must be one of {', '.join(I2V_RESOLUTIONS)}.")
+        if params.interpolation not in INTERPOLATIONS:
+            raise GenerationError(f"The frame interpolation must be one of {', '.join(f'{m}×' for m in INTERPOLATIONS)}.")
+
+    def generate(
+        self,
+        params: ImageToVideoParams,
+        on_progress: Optional[Callable[[GenerationProgress], None]] = None,
+        cancel: Optional[threading.Event] = None,
+    ) -> GenerationResult:
+        """
+        Uploads the images to ComfyUI, runs the workflow and fetches the video.
+        on_progress is called on this thread; setting cancel stops this
+        request's ComfyUI job (GenerationCancelled).
+        """
+        self._check(params)
+        if on_progress is not None:
+            on_progress(GenerationProgress(ProgressStage.PREPARING))
+        try:
+            width, height = image_size(params.image_path)
+        except OSError as exc:
+            raise GenerationError(f"The start image cannot be read: {exc}") from exc
+        if min(width, height) < MIN_IMAGE_SIDE:
+            raise GenerationError(f"The start image must be at least {MIN_IMAGE_SIDE} × {MIN_IMAGE_SIDE} pixels.")
+        canvas = i2v_canvas_size(width, height, params.resolution)
+        seed = self._seed(params.seed)
+        end_name = comfy_client.upload_file(params.end_image_path) if params.end_image_path else None
+        workflow = build_workflow(self._template, comfy_client.upload_file(params.image_path), end_name, canvas, params, seed)
+        print(
+            f"[wan22_i2v] {canvas[0]}x{canvas[1]} {i2v_frames(params.seconds)} frames last_image={bool(end_name)} "
+            f"quality={params.quality.value} interpolation={params.interpolation}x seed={seed}",
+            flush=True,
+        )
+        return self.run_workflow(workflow, seed, SAMPLER_NODES, RECIPES[params.quality][0], on_progress, cancel)
