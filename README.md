@@ -43,14 +43,18 @@ the rest.
 - optionally a last image, which the video ends on (`WanFirstLastFrameToVideo`)
 - a prompt describing the motion, and a negative prompt (used where the
   sampling has guidance: *Full*, and *Balanced*'s first steps)
-- settings: resolution (480p or 720p), quality (*Turbo*: the lightx2v 4-step
+- settings: resolution (480p or 720p), quality (*Turbo*: lightx2v's 4-step
   LoRAs, which slow the motion down; *Balanced*: 8 steps, the first 2, which
   decide the motion, without the LoRA and with guidance, the rest as *Turbo*;
   *Full*: 20 steps without the LoRAs), the duration (1 to 10 seconds at
   16 fps; Wan 2.2 is trained on 5), frame interpolation (off, 2× or 4×, with
   ComfyUI's built-in RIFE) and the seed
 
-Its weights are about 38 GB.
+Its weights are about 37 GB. The 4-step LoRAs are lightx2v's of October 2025
+(`Wan2.2-Distill-Loras`). The app renames the high-noise LoRA's modulation
+tensors once after the download, so ComfyUI's own LoRA loader reads them. The
+low-noise LoRA also holds Wan 2.1 image-embedding layers that Wan 2.2 does not
+have; ComfyUI skips them with a "lora key not loaded" warning in its log.
 
 ### Both
 

@@ -7,6 +7,7 @@ Tests the weight downloads against a local HTTP server (no internet):
 import hashlib
 import json
 import os
+import struct
 import tempfile
 import threading
 import time
@@ -106,12 +107,52 @@ class ServerCase(unittest.TestCase):
 
 
 
+def safetensors_bytes(header: dict, data: bytes) -> bytes:
+    encoded = json.dumps(header).encode()
+    return struct.pack("<Q", len(encoded)) + encoded + data
+
+
+class RenameKeysTest(unittest.TestCase):
+    def test_renames_only_the_header(self):
+        tmp = Path(tempfile.mkdtemp())
+        data = bytes(range(48))
+        header = {
+            "__metadata__": {"format": "pt"},
+            "blocks.0.diff_m": {"dtype": "BF16", "shape": [1, 6, 2], "data_offsets": [0, 24]},
+            "blocks.0.q.lora_up.weight": {"dtype": "BF16", "shape": [2, 6], "data_offsets": [24, 48]},
+        }
+        (tmp / "a").write_bytes(safetensors_bytes(header, data))
+        count = downloads.rename_safetensors_keys(tmp / "a", tmp / "b", {".diff_m": ".modulation.diff"})
+        self.assertEqual(count, 1)
+        raw = (tmp / "b").read_bytes()
+        (length,) = struct.unpack("<Q", raw[:8])
+        self.assertEqual(length % 8, 0)
+        renamed = json.loads(raw[8:8 + length])
+        self.assertEqual(set(renamed), {"__metadata__", "blocks.0.modulation.diff", "blocks.0.q.lora_up.weight"})
+        self.assertEqual(renamed["blocks.0.modulation.diff"], header["blocks.0.diff_m"])
+        self.assertEqual(raw[8 + length:], data)
+
+    def test_a_clash_is_refused(self):
+        tmp = Path(tempfile.mkdtemp())
+        header = {"a.x": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]},
+                  "a.y": {"dtype": "F32", "shape": [1], "data_offsets": [4, 8]}}
+        (tmp / "a").write_bytes(safetensors_bytes(header, bytes(8)))
+        with self.assertRaises(downloads.DownloadError):
+            downloads.rename_safetensors_keys(tmp / "a", tmp / "b", {".x": ".y"})
+
+
 class DownloadTests(ServerCase):
     def test_download_and_verify(self):
         dest = self.tmp / "a/b.bin"
         downloads.download_file(self.url + "/f", dest, sha256=hashlib.sha256(PAYLOAD).hexdigest(), size=len(PAYLOAD))
         self.assertEqual(dest.read_bytes(), PAYLOAD)
         self.assertFalse(dest.with_name("b.bin.part").exists())
+
+    def test_a_file_that_is_not_safetensors_cannot_be_converted(self):
+        dest = self.tmp / "models" / "b.safetensors"
+        with self.assertRaises(downloads.DownloadError):
+            downloads.download_file(self.url + "/f", dest, rename_keys={".diff_m": ".modulation.diff"})
+        self.assertEqual(list(dest.parent.iterdir()), [])
 
     def test_existing_file_is_not_downloaded_again(self):
         dest = self.tmp / "b.bin"

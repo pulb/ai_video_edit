@@ -18,7 +18,7 @@ Build Docker image → Run workflow) and use the `sha-` tag it pushes.
 
 The model runs in ComfyUI inside the Pod; `MODEL_WORKFLOW` chooses which
 (see *Settings*). The image holds no weights: at start the app downloads the
-model's missing files (about 42 GB for `character_swap`, 38 GB for
+model's missing files (about 42 GB for `character_swap`, 37 GB for
 `wan22_i2v`, listed in `src/ai_video_edit/data/<name>/files.json`) from
 Hugging Face, checks their SHA-256 and then starts ComfyUI. The page's header shows the download and start-up
 progress; *Generate* is enabled once ComfyUI is ready.

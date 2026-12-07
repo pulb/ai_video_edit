@@ -64,8 +64,11 @@ class FilesTest(unittest.TestCase):
 
     def test_file_list_entries_are_complete(self):
         for f in files():
-            self.assertTrue(f["url"].startswith("https://huggingface.co/Comfy-Org/"), f)
-            self.assertTrue(f["url"].endswith("/" + f["name"]), f)
+            self.assertTrue(f["url"].startswith("https://huggingface.co/"), f)
+            if f.get("rename_keys"):  # stored under its own name: its contents differ from the download's
+                self.assertEqual(f["url"].rsplit("/", 1)[1].replace(".safetensors", "_comfyui.safetensors"), f["name"])
+            else:
+                self.assertTrue(f["url"].endswith("/" + f["name"]), f)
             self.assertEqual(len(f["sha256"]), 64)
             self.assertGreater(f["size"], 0)
             self.assertTrue(f["folder"].startswith("models/"))

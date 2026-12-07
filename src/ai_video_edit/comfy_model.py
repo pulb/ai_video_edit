@@ -53,7 +53,8 @@ class ComfyModel:
     def pending_downloads(self) -> List[dict]:
         """The weight files not yet in ComfyUI's models/ folder (paths relative to the ComfyUI root)."""
         return [
-            {"url": f["url"], "dest": Path(f["folder"]) / f["name"], "sha256": f.get("sha256"), "size": f.get("size")}
+            {"url": f["url"], "dest": Path(f["folder"]) / f["name"], "sha256": f.get("sha256"), "size": f.get("size"),
+             "rename_keys": f.get("rename_keys")}
             for f in self._files() if not (Path(f["folder"]) / f["name"]).is_file()
         ]
 

@@ -17,11 +17,11 @@
   },
   "12": {
     "class_type": "LoraLoaderModelOnly",
-    "inputs": {"model": ["10", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "strength_model": 1.0}
+    "inputs": {"model": ["10", 0], "lora_name": "wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022_comfyui.safetensors", "strength_model": 1.0}
   },
   "13": {
     "class_type": "LoraLoaderModelOnly",
-    "inputs": {"model": ["11", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "strength_model": 1.0}
+    "inputs": {"model": ["11", 0], "lora_name": "wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors", "strength_model": 1.0}
   },
   "14": {
     "class_type": "ModelSamplingSD3",

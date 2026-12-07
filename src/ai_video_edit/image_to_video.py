@@ -32,8 +32,9 @@ SAMPLER = ("euler", "simple")
 
 # (steps, stages): each stage is (sampler node, cfg, the step it ends at; None
 # for the last), run one after the other. Turbo and Full are ComfyUI's Wan 2.2
-# I2V template's: Turbo with the lightx2v 4-step LoRAs at 1.0, Full without
-# them, the high-noise model taking the first half of the steps in both.
+# I2V template's: Turbo with lightx2v's 4-step LoRAs at 1.0 (their October
+# 2025 version, whose own workflow uses the same steps and sigmas), Full
+# without them, the high-noise model taking the first half of the steps in both.
 # The LoRAs slow the motion down, which the high-noise model's first steps
 # decide; Balanced runs those without the LoRA and with guidance (node 39,
 # on the plain high-noise model), then continues as Turbo.

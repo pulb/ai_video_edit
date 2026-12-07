@@ -8,10 +8,16 @@ several connections at once (HTTP Range requests; DOWNLOAD_CONNECTIONS, default 
 verified (if a size and/or sha256 is given) and only then renamed, so a file
 under its final name is always complete. A download that was cut off continues with
 the pieces that are missing.
+
+A safetensors file whose tensor names ComfyUI does not read can be given
+rename_keys: the verified download is then saved with its names changed
+(rename_safetensors_keys()), under the destination's name.
 """
 import hashlib
 import json
 import os
+import shutil
+import struct
 import threading
 import time
 from pathlib import Path
@@ -23,6 +29,7 @@ import requests
 CHUNK = 1024 * 1024
 PART_SIZE = 64 * 1024 * 1024  # a file is fetched in pieces of this size, several at a time
 MAX_RETRY_AFTER = 120  # seconds; a longer Retry-After is cut to this
+MAX_SAFETENSORS_HEADER = 100 * 1024 * 1024  # bytes; the format's own limit
 
 
 class DownloadError(RuntimeError):
@@ -233,15 +240,46 @@ def _download_single(
         raise DownloadError(f"{url}: {exc}") from exc
 
 
+def rename_safetensors_keys(source: Path, dest: Path, renames: Dict[str, str]) -> int:
+    """
+    Copies a safetensors file to dest with each tensor name that ends in a key
+    of renames ending in its value instead; returns how many were renamed. Only
+    the JSON header changes: the tensor data, and the offsets into it, stay as they are.
+    """
+    with open(source, "rb") as src:
+        (length,) = struct.unpack("<Q", src.read(8))
+        if length > min(MAX_SAFETENSORS_HEADER, source.stat().st_size - 8):
+            raise ValueError(f"a header of {length} bytes")
+        header = json.loads(src.read(length))
+        renamed, count = {}, 0
+        for name, info in header.items():
+            for old, new in renames.items():
+                if name != "__metadata__" and name.endswith(old):
+                    name, count = name[:-len(old)] + new, count + 1
+                    break
+            if name in renamed:
+                raise DownloadError(f"{source.name}: renaming its tensors gives {name} twice", fatal=True)
+            renamed[name] = info
+        encoded = json.dumps(renamed, separators=(",", ":")).encode()
+        encoded += b" " * (-len(encoded) % 8)  # the format pads the header to 8 bytes with spaces
+        with open(dest, "wb") as out:
+            out.write(struct.pack("<Q", len(encoded)))
+            out.write(encoded)
+            shutil.copyfileobj(src, out, CHUNK)
+    return count
+
+
 def download_file(
     url: str, dest: Path, *, sha256: Optional[str] = None, size: Optional[int] = None,
     progress: Optional[Callable[[int, Optional[int]], None]] = None,
     cancel: Optional[threading.Event] = None, remote_total: Optional[int] = None,
+    rename_keys: Optional[Dict[str, str]] = None,
 ) -> None:
     """
     Downloads url to dest (no-op if dest exists), over several connections if the server
     allows ranges. progress(done, total) is called as data arrives, from any thread.
     remote_total is the size remote_size() already found, which saves asking again.
+    size and sha256 are those of the download, before rename_keys (rename_safetensors_keys()).
     """
     if dest.is_file():
         return
@@ -262,6 +300,18 @@ def download_file(
     if sha256 and _sha256(part) != sha256.lower():
         part.unlink()
         raise DownloadError(f"{dest.name}: sha256 does not match the expected one")
+    if rename_keys:
+        converted = dest.with_name(dest.name + ".converting")
+        try:
+            count = rename_safetensors_keys(part, converted, rename_keys)
+        except (OSError, ValueError, struct.error) as exc:
+            converted.unlink(missing_ok=True)
+            part.unlink()
+            raise DownloadError(f"{dest.name}: the download is not a safetensors file this app can convert ({exc})", fatal=True)
+        print(f"[download] {dest.name}: renamed {count} tensor(s)", flush=True)
+        os.replace(converted, dest)
+        part.unlink()
+        return
     os.replace(part, dest)
 
 
@@ -306,7 +356,7 @@ def run_downloads(
     on_done: Optional[Callable[[], None]] = None,
 ) -> None:
     """
-    items: [{"url", "dest": Path, "sha256", "size"}]. Calls on_done after the last file, then
+    items: [{"url", "dest": Path, "sha256", "size", "rename_keys"}]. Calls on_done after the last file, then
     sets status.finished (also set on failure, with status.error). Meant to run in a thread.
     status.fraction follows the bytes of all files together, if every file's size is known
     (from the item or the server).
@@ -322,7 +372,7 @@ def run_downloads(
             status.message = f"Downloading {label}"
             download_file(item["url"], item["dest"], sha256=item.get("sha256"), size=item.get("size"),
                           progress=_FileProgress(status, label, completed, grand_total), cancel=cancel,
-                          remote_total=found)
+                          remote_total=found, rename_keys=item.get("rename_keys"))
             completed += size or 0
         status.message = ""
         if on_done:
