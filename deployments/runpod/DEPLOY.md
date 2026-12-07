@@ -80,6 +80,11 @@ The page says which part failed (a missing `APP_PASSWORD`, an invalid
 setting, ComfyUI missing); the details are in the Pod's logs. A failed
 download or a ComfyUI that does not start is shown in the page's header.
 
+ComfyUI's start in the log has an error banner saying that
+`comfyui-workflow-templates` is not installed. That is expected and harmless:
+the image leaves out the templates and node docs of ComfyUI's own editor,
+which the app does not use.
+
 ## Updating
 
 Change the Pod's image to the new tag, e.g.
