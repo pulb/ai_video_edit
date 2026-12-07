@@ -1,0 +1,106 @@
+{
+  "1": {
+    "class_type": "LoadVideo",
+    "inputs": {"file": "driving.mp4"}
+  },
+  "2": {
+    "class_type": "GetVideoComponents",
+    "inputs": {"video": ["1", 0]}
+  },
+  "3": {
+    "class_type": "LoadImage",
+    "inputs": {"image": "character.png"}
+  },
+  "4": {
+    "class_type": "ImageScale",
+    "inputs": {"image": ["2", 0], "upscale_method": "area", "width": 832, "height": 480, "crop": "center"}
+  },
+  "5": {
+    "class_type": "ImageScale",
+    "inputs": {"image": ["3", 0], "upscale_method": "area", "width": 832, "height": 480, "crop": "center"}
+  },
+  "6": {
+    "class_type": "ImageFromBatch",
+    "inputs": {"image": ["4", 0], "batch_index": 0, "length": 1}
+  },
+  "10": {
+    "class_type": "UNETLoader",
+    "inputs": {"unet_name": "wan_animate_2_distill_int8_convrot.safetensors", "weight_dtype": "default"}
+  },
+  "11": {
+    "class_type": "ContextWindowsManual",
+    "inputs": {"model": ["10", 0], "context_length": 21, "context_overlap": 8, "context_schedule": "standard_static", "context_stride": 1, "closed_loop": false, "fuse_method": "pyramid", "dim": 2, "freenoise": true, "cond_retain_index_list": "0", "split_conds_to_windows": false, "latent_retain_index_list": "", "causal_window_fix": true}
+  },
+  "12": {
+    "class_type": "WanAnimate2Cache",
+    "inputs": {"model": ["11", 0], "device": "gpu", "dtype": "int8"}
+  },
+  "13": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {"model": ["12", 0], "shift": 5.0}
+  },
+  "20": {
+    "class_type": "CLIPLoader",
+    "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}
+  },
+  "21": {
+    "class_type": "VAELoader",
+    "inputs": {"vae_name": "Wan2_1_VAE_bf16.safetensors"}
+  },
+  "22": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": {"clip_name": "clip_vision_h.safetensors"}
+  },
+  "23": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {"clip": ["20", 0], "text": ""}
+  },
+  "24": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {"clip": ["20", 0], "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"}
+  },
+  "25": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {"clip": ["20", 0], "text": ""}
+  },
+  "26": {
+    "class_type": "CLIPVisionEncode",
+    "inputs": {"clip_vision": ["22", 0], "image": ["5", 0], "crop": "none"}
+  },
+  "27": {
+    "class_type": "CLIPVisionEncode",
+    "inputs": {"clip_vision": ["22", 0], "image": ["6", 0], "crop": "none"}
+  },
+  "30": {
+    "class_type": "WanAnimate2ToVideo",
+    "inputs": {"positive": ["23", 0], "negative": ["24", 0], "vae": ["21", 0], "width": 832, "height": 480, "length": 81, "batch_size": 1, "video_frame_offset": 0, "pose_strength": 1.0, "pose_start_percent": 0.0, "pose_end_percent": 1.0, "reference_image_strength": 1.0, "reference_image": ["5", 0], "pose_video": ["4", 0], "clip_vision_output": ["26", 0], "positive_pose": ["25", 0], "clip_vision_output_pose": ["27", 0]}
+  },
+  "40": {
+    "class_type": "KSamplerSelect",
+    "inputs": {"sampler_name": "lcm"}
+  },
+  "41": {
+    "class_type": "BasicScheduler",
+    "inputs": {"model": ["12", 0], "scheduler": "simple", "steps": 10, "denoise": 1.0}
+  },
+  "42": {
+    "class_type": "SamplerCustom",
+    "inputs": {"model": ["13", 0], "add_noise": true, "noise_seed": 0, "cfg": 1.0, "positive": ["30", 0], "negative": ["30", 1], "sampler": ["40", 0], "sigmas": ["41", 0], "latent_image": ["30", 2]}
+  },
+  "43": {
+    "class_type": "TrimVideoLatent",
+    "inputs": {"samples": ["42", 0], "trim_amount": ["30", 3]}
+  },
+  "50": {
+    "class_type": "VAEDecode",
+    "inputs": {"samples": ["43", 0], "vae": ["21", 0]}
+  },
+  "53": {
+    "class_type": "CreateVideo",
+    "inputs": {"images": ["50", 0], "audio": ["2", 1], "fps": 24.0}
+  },
+  "54": {
+    "class_type": "SaveVideo",
+    "inputs": {"video": ["53", 0], "filename_prefix": "ai_video_edit/wan_animate2", "format": "mp4", "format.codec": "h264"}
+  }
+}

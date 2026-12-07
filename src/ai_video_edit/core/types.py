@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
 Data contracts between the UI (ui/) and the models (character_swap.py,
-image_to_video.py), MiniMax-H3's frame and canvas rules (ComfyUI's
-comfy_extras/nodes_minimax_h3.py) and Wan 2.2's (comfy_extras/nodes_wan.py).
+image_to_video.py, animate.py), MiniMax-H3's frame and canvas rules (ComfyUI's
+comfy_extras/nodes_minimax_h3.py) and Wan's (comfy_extras/nodes_wan.py).
 """
 import math
 from dataclasses import dataclass
@@ -62,12 +62,39 @@ class Soundtrack(Enum):
     GENERATED = "generated"  # the sound MiniMax-H3 generated with the video
 
 
+@dataclass(frozen=True)
+class FrameGrid:
+    """The clip lengths a model takes, in frames at 24 fps: step × k + remainder, from min_frames to max_frames."""
+
+    step: int
+    remainder: int
+    min_frames: int
+    max_frames: int
+
+    def snap(self, source_frames: int) -> Optional[int]:
+        """The generated length for a clip of source_frames: the longest on the grid within it and max_frames, None if too short."""
+        n = min(source_frames, self.max_frames)
+        while n >= self.min_frames and n % self.step != self.remainder:
+            n -= 1
+        return n if n >= self.min_frames else None
+
+
+SWAP_GRID = FrameGrid(17, 5, MIN_FRAMES, MAX_FRAMES)
+
+
 def snap_frames(source_frames: int) -> Optional[int]:
-    """The generated length for a clip of source_frames at 24 fps: the longest 17k + 5 within it and MAX_FRAMES, None if shorter than MIN_FRAMES."""
-    n = min(source_frames, MAX_FRAMES)
-    while n >= MIN_FRAMES and n % 17 != 5:
-        n -= 1
-    return n if n >= MIN_FRAMES else None
+    """The character swap's length for a clip of source_frames at 24 fps (17k + 5 frames), None if too short."""
+    return SWAP_GRID.snap(source_frames)
+
+
+# Wan-Animate-2: the driving video at 24 fps (as its reference inference
+# script), 4k + 1 frames. Up to 81 frames are generated in one window; a
+# longer video in overlapping windows of 81 (ComfyUI's context windows, as in
+# its Wan Animate 2 template), which costs memory per window.
+ANIMATE_GRID = FrameGrid(4, 1, 17, 161)  # 0.7 to 6.7 s
+ANIMATE_WINDOW_FRAMES = 81
+DEFAULT_ANIMATE_PROMPT = "Character appearance description: \nBackground description: "
+MAX_POSE_STRENGTH = 2.0
 
 
 def canvas_size(width: int, height: int, resolution: str = DEFAULT_RESOLUTION) -> Tuple[int, int]:
@@ -134,6 +161,30 @@ class ImageToVideoParams:
     resolution: str = I2V_DEFAULT_RESOLUTION
     quality: Quality = Quality.TURBO
     interpolation: int = DEFAULT_INTERPOLATION
+    seed: Optional[int] = None
+
+
+def animate_prompt_given(prompt: str) -> bool:
+    """Whether the prompt says more than DEFAULT_ANIMATE_PROMPT's headings."""
+    for heading in DEFAULT_ANIMATE_PROMPT.split("\n"):
+        prompt = prompt.replace(heading.strip(), "")
+    return bool(prompt.strip())
+
+
+@dataclass(frozen=True)
+class AnimateParams:
+    """
+    One character animation: the character in image_path performs the motion
+    of the video at video_path. prompt describes the character's appearance
+    and the background, motion_prompt (optional) the motion. seed None means a random one.
+    """
+
+    video_path: str
+    image_path: str
+    prompt: str = DEFAULT_ANIMATE_PROMPT
+    motion_prompt: str = ""
+    resolution: str = I2V_DEFAULT_RESOLUTION
+    pose_strength: float = 1.0
     seed: Optional[int] = None
 
 

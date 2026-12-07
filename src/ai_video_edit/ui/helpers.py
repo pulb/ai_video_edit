@@ -2,12 +2,11 @@
 """Constants and helpers shared by the UI."""
 import hashlib
 import os
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 from ai_video_edit.core.errors import GenerationError
 from ai_video_edit.core.types import (
-    FPS, I2V_FPS, MAX_FRAMES, MIN_FRAMES, GenerationProgress, ProgressStage, canvas_size, i2v_canvas_size, i2v_frames,
-    snap_frames,
+    FPS, I2V_FPS, SWAP_GRID, FrameGrid, GenerationProgress, ProgressStage, canvas_size, i2v_canvas_size, i2v_frames,
 )
 
 # This app's one accent colour: the UI reads its purple from here.
@@ -79,26 +78,29 @@ def format_duration(seconds: float) -> str:
     return f"{int(minutes)}:{rest:04.1f}" if minutes else f"{rest:.1f} s"
 
 
-def duration_problem(seconds: Optional[float]) -> Optional[str]:
+def duration_problem(seconds: Optional[float], grid: FrameGrid = SWAP_GRID) -> Optional[str]:
     """Why a clip of this length cannot be used, or None if it can (or the length is unknown)."""
-    if seconds is None or snap_frames(int(seconds * FPS + 1e-6)) is not None:
+    if seconds is None or grid.snap(int(seconds * FPS + 1e-6)) is not None:
         return None
-    return f"The video is {format_duration(seconds)} long; it must be at least {MIN_FRAMES / FPS:.1f} seconds."
+    return f"The video is {format_duration(seconds)} long; it must be at least {grid.min_frames / FPS:.1f} seconds."
 
 
-def describe_video(seconds: Optional[float], width: Optional[int], height: Optional[int], resolution: str) -> str:
-    """The line under the source video: its length and size, and what is generated from it."""
+def describe_video(
+    seconds: Optional[float], width: Optional[int], height: Optional[int], resolution: str,
+    grid: FrameGrid = SWAP_GRID, verb: str = "swaps", canvas: Callable[[int, int, str], Tuple[int, int]] = canvas_size,
+) -> str:
+    """The line under the source video: its length and size, and what is generated from it (verb, e.g. "swaps")."""
     if seconds is None:
         return ""
     parts = [format_duration(seconds)]
     if width and height:
         parts.append(f"{width} × {height}")
-    frames = snap_frames(int(seconds * FPS + 1e-6))
+    frames = grid.snap(int(seconds * FPS + 1e-6))
     if frames is not None:
-        swap = f"swaps {'the first ' if frames == MAX_FRAMES else ''}{format_duration(frames / FPS)}"
+        used = f"{verb} {'the first ' if frames == grid.max_frames else ''}{format_duration(frames / FPS)}"
         if width and height:
-            swap += " at {} × {}".format(*canvas_size(width, height, resolution))
-        parts.append(swap)
+            used += " at {} × {}".format(*canvas(width, height, resolution))
+        parts.append(used)
     return " · ".join(parts)
 
 

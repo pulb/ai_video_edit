@@ -1,7 +1,7 @@
 # AI Video Edit
 
 A web app that edits and generates videos with open models running in a
-local ComfyUI. It runs one of two models, chosen with `MODEL_WORKFLOW` (or
+local ComfyUI. It runs one of three models, chosen with `MODEL_WORKFLOW` (or
 `--workflow`; `ai-video-edit --list-workflows` lists them):
 
 - `character_swap` (the default): swaps a character in a video, with
@@ -10,6 +10,8 @@ local ComfyUI. It runs one of two models, chosen with `MODEL_WORKFLOW` (or
 - `wan22_i2v`: turns a still image into a video, with
   [Wan 2.2 I2V A14B](https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B) and RIFE
   frame interpolation
+- `wan_animate2`: makes the character in a photo perform the motion of a
+  video, with [Wan-Animate-2](https://github.com/Wan-Video/Wan-Animate-2)
 
 Each model is a ComfyUI workflow in API format with the list of its weight
 files (`src/ai_video_edit/data/<name>/`).
@@ -49,7 +51,26 @@ the rest.
 
 Its weights are about 38 GB.
 
-### Both
+### Character animation
+
+The workflow is that of ComfyUI's *Wan Animate 2 Distilled: Motion Transfer*
+template, with the distilled model (10 steps, no guidance). The model reads
+body motion, facial expressions and hand gestures straight from the video,
+without pose extraction.
+
+- driving video: at least 0.7 seconds; the first 6.7 seconds at most are used.
+  It is resampled to 24 fps and cut to 4k + 1 frames. Up to 3.4 seconds are
+  generated in one window, longer videos in overlapping windows. Its sound is
+  kept.
+- one photo of the character, at least 256 × 256 pixels, cropped to the
+  video's aspect ratio
+- a prompt describing the character's appearance and the background, and
+  optionally one describing the motion
+- settings: resolution (480p or 720p), motion strength and the seed
+
+Its weights are about 25 GB; the text encoder is the same file as Wan 2.2's.
+
+### All
 
 - the result is shown in a player and can be downloaded as MP4
 - a password login page
@@ -67,7 +88,7 @@ downloaded under their own licenses:
   [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
   Read it before deploying: among other things it limits where and by whom
   the weights may be used.
-- Wan 2.2 and the lightx2v LoRAs: Apache-2.0.
+- Wan 2.2, the lightx2v LoRAs and Wan-Animate-2: Apache-2.0.
 - RIFE 4.26: MIT.
 
 ## Running

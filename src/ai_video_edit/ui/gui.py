@@ -19,6 +19,7 @@ from ai_video_edit.comfy_model import ComfyModel
 from ai_video_edit.core.errors import GenerationCancelled, GenerationError
 from ai_video_edit.core.paths import WORK_DIR, to_url, trim_work_dir
 from ai_video_edit.core.types import GenerationProgress, ProgressStage
+from ai_video_edit.ui.animate_form import AnimateForm
 from ai_video_edit.ui.assets import WIDGET_CSS
 from ai_video_edit.ui.building_blocks import (
     APP_TITLE, CARD_CLASSES, GROUP_BG, LOGO_SVG, LOGO_URI, StatusLine, apply_dark_theme, section_title,
@@ -34,7 +35,7 @@ from ai_video_edit.version import VERSION
 # Each model's inputs. A form builds its cards where it is created and has
 # params() (raising GenerationError), uploads(params), seed (SeedFields),
 # result_placeholder and download_stem.
-FORMS = {"character_swap": CharacterSwapForm, "wan22_i2v": ImageToVideoForm}
+FORMS = {"character_swap": CharacterSwapForm, "wan22_i2v": ImageToVideoForm, "wan_animate2": AnimateForm}
 
 
 # --- Page sections ---

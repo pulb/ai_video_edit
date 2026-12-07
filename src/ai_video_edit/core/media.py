@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-Turns an uploaded clip into what the model is given as <Video 1>
-(prepare_clip()): 24 fps, the model's 17k + 5 frame grid, at most the size of
-the reference canvas, with its sound trimmed to the same length. ComfyUI's
+Turns an uploaded clip into what the model is given (prepare_clip()): 24 fps,
+the model's frame grid (MiniMax-H3's 17k + 5 by default), at most the size of
+MiniMax-H3's 768p canvas, with its sound trimmed to the same length. ComfyUI's
 LoadVideo does not resample the frame rate, so a 30 fps clip would otherwise
 play 25% slow in the model's eyes. The prepared clip's sound is also the
 "original" soundtrack of the result, so it lines up with the generated frames.
@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 from ai_video_edit.core.paths import new_work_file
-from ai_video_edit.core.types import FPS, MAX_FRAMES, MIN_FRAMES, canvas_size, snap_frames
+from ai_video_edit.core.types import FPS, SWAP_GRID, FrameGrid, canvas_size
 
 AUDIO_RATE = 48000
 CRF = "12"  # visually lossless: the model sees this encode's artifacts
@@ -29,7 +29,7 @@ class MediaError(ValueError):
 @dataclass(frozen=True)
 class PreparedClip:
     path: str
-    frames: int  # at 24 fps, 17k + 5
+    frames: int  # at 24 fps, on the model's frame grid
     width: int
     height: int
     has_audio: bool
@@ -50,10 +50,10 @@ def _target_size(width: int, height: int) -> tuple:
     return cw, ch
 
 
-def _read_frames(container: av.container.InputContainer, stream: av.video.stream.VideoStream) -> List[Image.Image]:
+def _read_frames(container: av.container.InputContainer, stream: av.video.stream.VideoStream, max_frames: int) -> List[Image.Image]:
     """
     The clip's frames resampled to 24 fps (each output frame shows the source
-    frame on screen at its time), resized to the reference canvas, at most MAX_FRAMES.
+    frame on screen at its time), resized to the reference canvas, at most max_frames.
     """
     out: List[Image.Image] = []
     size = None
@@ -68,14 +68,14 @@ def _read_frames(container: av.container.InputContainer, stream: av.video.stream
         image = _upright(frame)
         size = size or _target_size(*image.size)
         # Every output slot that starts before this frame shows the frame before it.
-        while pending is not None and len(out) / FPS < t - 1e-6 and len(out) < MAX_FRAMES:
+        while pending is not None and len(out) / FPS < t - 1e-6 and len(out) < max_frames:
             out.append(pending)
-        if len(out) >= MAX_FRAMES:
+        if len(out) >= max_frames:
             return out
         pending = image.resize(size, Image.Resampling.LANCZOS) if image.size != size else image
     # The last frame fills the slots that start while it is on screen.
     end = t + frame_seconds
-    while pending is not None and len(out) < MAX_FRAMES and len(out) / FPS < end - 1e-6:
+    while pending is not None and len(out) < max_frames and len(out) / FPS < end - 1e-6:
         out.append(pending)
     return out
 
@@ -130,7 +130,7 @@ def _write(path: str, frames: List[Image.Image], audio: Optional[np.ndarray]) ->
                 out.mux(packet)
 
 
-def prepare_clip(source_path: str) -> PreparedClip:
+def prepare_clip(source_path: str, grid: FrameGrid = SWAP_GRID) -> PreparedClip:
     """
     Writes the clip the model is given (see the module's docstring) as a new
     MP4 in WORK_DIR. Clips longer than the model's maximum are cut to their
@@ -144,14 +144,14 @@ def prepare_clip(source_path: str) -> PreparedClip:
         if not container.streams.video:
             raise MediaError("The file has no video track.")
         try:
-            frames = _read_frames(container, container.streams.video[0])
+            frames = _read_frames(container, container.streams.video[0], grid.max_frames)
         except av.FFmpegError as exc:
             raise MediaError(f"The video could not be decoded ({exc}).") from exc
     if len(frames) <= 1:
         raise MediaError("The file is not a video.")
-    count = snap_frames(len(frames))
+    count = grid.snap(len(frames))
     if count is None:
-        raise MediaError(f"The video is {len(frames) / FPS:.1f} s long; it must be at least {MIN_FRAMES / FPS:.1f} s.")
+        raise MediaError(f"The video is {len(frames) / FPS:.1f} s long; it must be at least {grid.min_frames / FPS:.1f} s.")
     frames = frames[:count]
 
     audio = None

@@ -90,6 +90,15 @@ class PrepareClipTest(unittest.TestCase):
         clip = prepare_clip(self.make("b.mp4", 24, 2, size=(1920, 1080), tone=False))
         self.assertEqual((clip.frames, clip.width, clip.height, clip.has_audio), (39, 1344, 768, False))
 
+    def test_other_frame_grid(self):
+        from ai_video_edit.core.media import prepare_clip
+        from ai_video_edit.core.types import ANIMATE_GRID
+
+        clip = prepare_clip(self.make("f.mp4", 30, 3, tone=False), ANIMATE_GRID)
+        self.assertEqual(clip.frames, 69)  # 72 frames at 24 fps, cut to 4k + 1
+        with av.open(clip.path) as c:
+            self.assertEqual(sum(1 for _ in c.decode(c.streams.video[0])), 69)
+
     def test_refused(self):
         from ai_video_edit.core.media import MediaError, prepare_clip
 

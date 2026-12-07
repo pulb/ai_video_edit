@@ -2,11 +2,12 @@
 """The models the app can run, by the name MODEL_WORKFLOW (or --workflow) picks them with."""
 from typing import Dict, Type
 
+from ai_video_edit.animate import AnimateModel
 from ai_video_edit.character_swap import CharacterSwapModel
 from ai_video_edit.comfy_model import ComfyModel
 from ai_video_edit.image_to_video import ImageToVideoModel
 
-MODELS: Dict[str, Type[ComfyModel]] = {model.name: model for model in (CharacterSwapModel, ImageToVideoModel)}
+MODELS: Dict[str, Type[ComfyModel]] = {model.name: model for model in (CharacterSwapModel, ImageToVideoModel, AnimateModel)}
 DEFAULT_MODEL = CharacterSwapModel.name
 
 

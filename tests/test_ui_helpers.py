@@ -37,6 +37,13 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(helpers.describe_i2v((1000, 1000), "720p (slower)", 10, 4),
                          "10.0 s: 161 frames at 960 × 960, 16 fps, interpolated to 64 fps")
 
+    def test_animate_video(self):
+        from ai_video_edit.core.types import ANIMATE_GRID, i2v_canvas_size
+
+        self.assertIn("at least 0.7", helpers.duration_problem(0.5, ANIMATE_GRID))
+        self.assertEqual(helpers.describe_video(10, 1920, 1080, "480p", ANIMATE_GRID, "animates", i2v_canvas_size),
+                         "10.0 s · 1920 × 1080 · animates the first 6.7 s at 832 × 480")
+
     def test_storage_secret(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             a, b = helpers.storage_secret("pw"), helpers.storage_secret("other")
