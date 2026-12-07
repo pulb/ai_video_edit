@@ -221,6 +221,7 @@ class GenerateTest(unittest.TestCase):
             SwapParams("v.mp4", ""),
             SwapParams("v.mp4", "c.png", prompt="  "),
             SwapParams("v.mp4", "c.png", resolution="4K"),
+            SwapParams("v.mp4", "c.png", quality=Quality.BALANCED),
             SwapParams("v.mp4", "c.png", lora_strength=3),
             SwapParams("v.mp4", "c.png", seed=-1),
         ]

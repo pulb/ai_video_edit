@@ -22,11 +22,16 @@ PROMPT_HINT = (
     "Describe what happens: the motion of the subject and of the camera, e.g. \"the woman turns to the camera and "
     "smiles, slow push-in\". English and Chinese work best."
 )
-NEGATIVE_HINT = "What to avoid. Only used with Full quality: Turbo samples without guidance."
+NEGATIVE_HINT = "What to avoid. Used by Full quality and by Balanced's first steps: Turbo samples without guidance."
 QUALITY_OPTIONS = {
-    Quality.TURBO.value: "Turbo (4 steps)",
+    Quality.TURBO.value: "Turbo (4 steps, slower motion)",
+    Quality.BALANCED.value: "Balanced (8 steps)",
     Quality.FULL.value: "Full (20 steps, much slower)",
 }
+QUALITY_INFO = (
+    "Turbo uses speed-up LoRAs, which tend to slow the motion down. Balanced runs the first steps, which decide "
+    "the motion, without them, and the rest with them. Full runs without them."
+)
 INTERPOLATION_OPTIONS = {
     1: f"Off ({I2V_FPS} fps)",
     2: f"2× ({2 * I2V_FPS} fps)",
@@ -66,9 +71,10 @@ class ImageToVideoForm:
                 self.negative_prompt = ui.textarea(value=DEFAULT_NEGATIVE_PROMPT).props("rows=3 outlined dark").classes("w-full")
 
             section_title("Settings")
-            with ui.row().classes("w-full items-center gap-4"):
-                self.resolution = ui.select(list(I2V_RESOLUTIONS), value=I2V_DEFAULT_RESOLUTION, label="Resolution").props("outlined dark").classes("flex-1")
+            self.resolution = ui.select(list(I2V_RESOLUTIONS), value=I2V_DEFAULT_RESOLUTION, label="Resolution").props("outlined dark").classes("w-full")
+            with ui.row().classes("w-full items-center no-wrap gap-0"):
                 self.quality = ui.select(QUALITY_OPTIONS, value=Quality.TURBO.value, label="Quality").props("outlined dark").classes("flex-1")
+                info_button(QUALITY_INFO)
             with ui.row().classes("w-full items-center no-wrap gap-0"):
                 self.interpolation = ui.select(INTERPOLATION_OPTIONS, value=DEFAULT_INTERPOLATION, label="Frame interpolation").props("outlined dark").classes("flex-1")
                 info_button(INTERPOLATION_INFO)

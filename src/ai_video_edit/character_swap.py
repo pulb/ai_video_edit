@@ -86,6 +86,8 @@ class CharacterSwapModel(ComfyModel):
             raise GenerationError("Please say in the prompt who to replace in <Video 1>.")
         if params.resolution not in RESOLUTIONS:
             raise GenerationError(f"The resolution must be one of {', '.join(RESOLUTIONS)}.")
+        if params.quality not in RECIPES:
+            raise GenerationError(f"The quality must be one of {', '.join(q.value for q in RECIPES)}.")
         if not 0 <= params.lora_strength <= MAX_LORA_STRENGTH:
             raise GenerationError(f"The LoRA strength must be between 0 and {MAX_LORA_STRENGTH:g}.")
 

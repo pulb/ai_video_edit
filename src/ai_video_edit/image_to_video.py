@@ -10,9 +10,9 @@ Wan 2.2 A14B is two experts: the high-noise model samples the first half of
 the steps, the low-noise model the rest. data/wan22_i2v/workflow.json is the
 workflow in API format (the setup is comfy_model.py's). Its nodes: 1/2 the
 start/last image, 10/11 the high/low-noise model, 12/13 their Turbo LoRAs,
-14/15 their ModelSamplingSD3, 20 the UMT5 text encoder, 21 the VAE, 22/23 the
+14/15 their ModelSamplingSD3, 16 the plain high-noise model's (Balanced), 20 the UMT5 text encoder, 21 the VAE, 22/23 the
 prompt/negative prompt, 30 WanImageToVideo (WanFirstLastFrameToVideo with a
-last image), 40/41 the high/low-noise samplers, 50 VAEDecode, 51/52 frame
+last image), 39 Balanced's first sampler, 40/41 the high/low-noise samplers, 50 VAEDecode, 51/52 frame
 interpolation, 53 CreateVideo, 54 SaveVideo.
 """
 import copy
@@ -28,14 +28,19 @@ from ai_video_edit.core.types import (
 )
 from ai_video_edit.core.uploads import image_size
 
-SAMPLER_NODES = ("40", "41")
+SAMPLER = ("euler", "simple")
 
-# (steps, cfg, sampler, scheduler); the high-noise model takes the first half
-# of the steps. Both are ComfyUI's Wan 2.2 I2V template's: Turbo with the
-# lightx2v 4-step LoRAs at 1.0, Full without them.
+# (steps, stages): each stage is (sampler node, cfg, the step it ends at; None
+# for the last), run one after the other. Turbo and Full are ComfyUI's Wan 2.2
+# I2V template's: Turbo with the lightx2v 4-step LoRAs at 1.0, Full without
+# them, the high-noise model taking the first half of the steps in both.
+# The LoRAs slow the motion down, which the high-noise model's first steps
+# decide; Balanced runs those without the LoRA and with guidance (node 39,
+# on the plain high-noise model), then continues as Turbo.
 RECIPES = {
-    Quality.TURBO: (4, 1.0, "euler", "simple"),
-    Quality.FULL: (20, 3.5, "euler", "simple"),
+    Quality.TURBO: (4, (("40", 1.0, 2), ("41", 1.0, None))),
+    Quality.BALANCED: (8, (("39", 3.5, 2), ("40", 1.0, 4), ("41", 1.0, None))),
+    Quality.FULL: (20, (("40", 3.5, 10), ("41", 3.5, None))),
 }
 
 
@@ -59,15 +64,22 @@ def build_workflow(
     else:
         del wf["2"]
 
-    steps, cfg, sampler, scheduler = RECIPES[params.quality]
+    steps, stages = RECIPES[params.quality]
     if params.quality is Quality.FULL:
         del wf["12"], wf["13"]
         wf["14"]["inputs"]["model"] = ["10", 0]
         wf["15"]["inputs"]["model"] = ["11", 0]
-    for node in SAMPLER_NODES:
-        wf[node]["inputs"].update(noise_seed=seed, steps=steps, cfg=cfg, sampler_name=sampler, scheduler=scheduler)
-    wf["40"]["inputs"]["end_at_step"] = steps // 2
-    wf["41"]["inputs"]["start_at_step"] = steps // 2
+    if params.quality is not Quality.BALANCED:
+        del wf["16"], wf["39"]
+    start, latent = 0, ["30", 2]
+    for index, (node, cfg, end) in enumerate(stages):
+        wf[node]["inputs"].update(
+            noise_seed=seed, steps=steps, cfg=cfg, sampler_name=SAMPLER[0], scheduler=SAMPLER[1],
+            start_at_step=start, end_at_step=10000 if end is None else end, latent_image=latent,
+            add_noise="enable" if index == 0 else "disable",
+            return_with_leftover_noise="disable" if end is None else "enable",
+        )
+        start, latent = end, [node, 0]
 
     if params.interpolation > 1:
         wf["52"]["inputs"]["multiplier"] = params.interpolation
@@ -93,6 +105,8 @@ class ImageToVideoModel(ComfyModel):
             raise GenerationError("Please upload a start image.")
         if not params.prompt.strip():
             raise GenerationError("Please describe in the prompt what happens in the video.")
+        if params.quality not in RECIPES:
+            raise GenerationError(f"The quality must be one of {', '.join(q.value for q in RECIPES)}.")
         if params.resolution not in I2V_RESOLUTIONS:
             raise GenerationError(f"The resolution must be one of {', '.join(I2V_RESOLUTIONS)}.")
         if params.interpolation not in INTERPOLATIONS:
@@ -127,4 +141,5 @@ class ImageToVideoModel(ComfyModel):
             f"quality={params.quality.value} interpolation={params.interpolation}x seed={seed}",
             flush=True,
         )
-        return self.run_workflow(workflow, seed, SAMPLER_NODES, RECIPES[params.quality][0], on_progress, cancel)
+        steps, stages = RECIPES[params.quality]
+        return self.run_workflow(workflow, seed, [node for node, _, _ in stages], steps, on_progress, cancel)

@@ -60,9 +60,11 @@ with the clip's length and the resolution; 3 to 5 seconds at 768p is the
 LoRA's tested range.
 
 Image to video runs the text encoder, then the high-noise and the low-noise
-model one after the other (2 + 2 steps with *Turbo*, 10 + 10 with *Full*,
-which also samples with guidance and so takes about twice as long per step),
-then the video decoder and the frame interpolation. Its time grows with the
+model one after the other (2 + 2 steps with *Turbo*; 2 + 2 + 4 with
+*Balanced*, whose first 2 steps run the high-noise model without the LoRA;
+10 + 10 with *Full*). Steps with guidance (*Full*'s, *Balanced*'s first 2)
+take about twice as long as the others. Then come the video decoder and the
+frame interpolation. Its time grows with the
 duration and the resolution: 720p has 2.3 times the pixels of 480p and takes
 considerably longer.
 

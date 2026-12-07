@@ -41,9 +41,12 @@ the rest.
 - a start image, at least 256 × 256 pixels; the video takes its aspect ratio,
   up to 16:9 either way
 - optionally a last image, which the video ends on (`WanFirstLastFrameToVideo`)
-- a prompt describing the motion, and a negative prompt (used with *Full* only)
+- a prompt describing the motion, and a negative prompt (used where the
+  sampling has guidance: *Full*, and *Balanced*'s first steps)
 - settings: resolution (480p or 720p), quality (*Turbo*: the lightx2v 4-step
-  LoRAs; *Full*: 20 steps without them), the duration (1 to 10 seconds at
+  LoRAs, which slow the motion down; *Balanced*: 8 steps, the first 2, which
+  decide the motion, without the LoRA and with guidance, the rest as *Turbo*;
+  *Full*: 20 steps without the LoRAs), the duration (1 to 10 seconds at
   16 fps; Wan 2.2 is trained on 5), frame interpolation (off, 2× or 4×, with
   ComfyUI's built-in RIFE) and the seed
 

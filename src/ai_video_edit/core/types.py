@@ -51,10 +51,15 @@ DEFAULT_NEGATIVE_PROMPT = (
 
 
 class Quality(Enum):
-    """Turbo: a model's few-step LoRA recipe; Full: its regular sampling without it (see the models' RECIPES)."""
+    """
+    Turbo: a model's few-step LoRA recipe; Full: its regular sampling without
+    it; Balanced (image to video only): Full's first steps, then Turbo's
+    (see the models' RECIPES).
+    """
 
     TURBO = "turbo"
     FULL = "full"
+    BALANCED = "balanced"
 
 
 class Soundtrack(Enum):

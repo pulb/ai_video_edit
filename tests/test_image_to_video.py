@@ -119,6 +119,27 @@ class BuildWorkflowTest(unittest.TestCase):
         self.assertEqual((wf["40"]["inputs"]["steps"], wf["40"]["inputs"]["cfg"], wf["40"]["inputs"]["end_at_step"]), (20, 3.5, 10))
         self.assertEqual(wf["41"]["inputs"]["start_at_step"], 10)
 
+    def test_balanced_runs_the_first_steps_without_the_lora(self):
+        wf = self.build(quality=Quality.BALANCED)
+        first, high, low = wf["39"]["inputs"], wf["40"]["inputs"], wf["41"]["inputs"]
+        self.assertEqual(wf["16"]["inputs"]["model"], ["10", 0])
+        self.assertEqual((first["model"], high["model"], low["model"]), (["16", 0], ["14", 0], ["15", 0]))
+        self.assertEqual((wf["14"]["inputs"]["model"], wf["15"]["inputs"]["model"]), (["12", 0], ["13", 0]))
+        steps = [(s["start_at_step"], s["end_at_step"], s["cfg"], s["add_noise"], s["return_with_leftover_noise"])
+                 for s in (first, high, low)]
+        self.assertEqual(steps, [(0, 2, 3.5, "enable", "enable"), (2, 4, 1.0, "disable", "enable"),
+                                 (4, 10000, 1.0, "disable", "disable")])
+        self.assertEqual((first["latent_image"], high["latent_image"], low["latent_image"]), (["30", 2], ["39", 0], ["40", 0]))
+        for s in (first, high, low):
+            self.assertEqual((s["steps"], s["noise_seed"]), (8, 7))
+
+    def test_other_qualities_have_no_balanced_nodes(self):
+        for quality in (Quality.TURBO, Quality.FULL):
+            wf = self.build(quality=quality)
+            self.assertNotIn("39", wf)
+            self.assertNotIn("16", wf)
+            self.assertEqual(wf["40"]["inputs"]["latent_image"], ["30", 2])
+
     def test_interpolation(self):
         wf = self.build(interpolation=1, seconds=10)
         self.assertNotIn("51", wf)
@@ -166,6 +187,11 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual((workflow["30"]["inputs"]["width"], workflow["30"]["inputs"]["height"]), (480, 832))
         self.assertEqual((workflow["1"]["inputs"]["image"], workflow["2"]["inputs"]["image"]), ("up_start.png", "up_start.png"))
         self.assertEqual(stages, [ProgressStage.PREPARING])
+
+    def test_balanced_progress_counts_three_samplers(self):
+        _, submit = self.run_generate(ImageToVideoParams(self.image, "a wave", quality=Quality.BALANCED))
+        self.assertEqual(list(submit.call_args.args[2]), ["39", "40", "41"])
+        self.assertEqual(submit.call_args.kwargs["total_steps"], 8)
 
     def test_random_seed(self):
         result, submit = self.run_generate(ImageToVideoParams(self.image, "a wave"))
