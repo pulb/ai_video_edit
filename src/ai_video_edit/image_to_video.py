@@ -17,7 +17,7 @@ interpolation, 53 CreateVideo, 54 SaveVideo.
 """
 import copy
 import threading
-from typing import Callable, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from ai_video_edit.comfy import client as comfy_client
 from ai_video_edit.comfy_model import ComfyModel
@@ -92,8 +92,12 @@ def build_workflow(
 
 
 class ImageToVideoModel(ComfyModel):
+    """Wan 2.2 I2V; a subclass with another workflow overrides fps, qualities, build() and samplers()."""
+
     name = "wan22_i2v"
     display_name = "Wan 2.2 I2V A14B"
+    fps = I2V_FPS
+    qualities = tuple(RECIPES)
     required_nodes = [
         "WanImageToVideo", "WanFirstLastFrameToVideo", "FrameInterpolationModelLoader", "FrameInterpolate",
         "CreateVideo", "SaveVideo",
@@ -106,12 +110,22 @@ class ImageToVideoModel(ComfyModel):
             raise GenerationError("Please upload a start image.")
         if not params.prompt.strip():
             raise GenerationError("Please describe in the prompt what happens in the video.")
-        if params.quality not in RECIPES:
-            raise GenerationError(f"The quality must be one of {', '.join(q.value for q in RECIPES)}.")
+        if params.quality not in self.qualities:
+            raise GenerationError(f"The quality must be one of {', '.join(q.value for q in self.qualities)}.")
         if params.resolution not in I2V_RESOLUTIONS:
             raise GenerationError(f"The resolution must be one of {', '.join(I2V_RESOLUTIONS)}.")
         if params.interpolation not in INTERPOLATIONS:
             raise GenerationError(f"The frame interpolation must be one of {', '.join(f'{m}×' for m in INTERPOLATIONS)}.")
+
+    def build(
+        self, image_name: str, end_image_name: Optional[str], canvas: Tuple[int, int], params: ImageToVideoParams, seed: int,
+    ) -> dict:
+        return build_workflow(self._template, image_name, end_image_name, canvas, params, seed)
+
+    def samplers(self, params: ImageToVideoParams) -> Tuple[List[str], int]:
+        """The sampler nodes, in order, and their steps in all: what the progress counts."""
+        steps, stages = RECIPES[params.quality]
+        return [node for node, _, _ in stages], steps
 
     def generate(
         self,
@@ -136,11 +150,11 @@ class ImageToVideoModel(ComfyModel):
         canvas = i2v_canvas_size(width, height, params.resolution)
         seed = self._seed(params.seed)
         end_name = comfy_client.upload_file(params.end_image_path) if params.end_image_path else None
-        workflow = build_workflow(self._template, comfy_client.upload_file(params.image_path), end_name, canvas, params, seed)
+        workflow = self.build(comfy_client.upload_file(params.image_path), end_name, canvas, params, seed)
         print(
-            f"[wan22_i2v] {canvas[0]}x{canvas[1]} {i2v_frames(params.seconds)} frames last_image={bool(end_name)} "
-            f"quality={params.quality.value} interpolation={params.interpolation}x seed={seed}",
+            f"[{self.name}] {canvas[0]}x{canvas[1]} {i2v_frames(params.seconds, self.fps)} frames "
+            f"last_image={bool(end_name)} quality={params.quality.value} interpolation={params.interpolation}x seed={seed}",
             flush=True,
         )
-        steps, stages = RECIPES[params.quality]
-        return self.run_workflow(workflow, seed, [node for node, _, _ in stages], steps, on_progress, cancel)
+        nodes, steps = self.samplers(params)
+        return self.run_workflow(workflow, seed, nodes, steps, on_progress, cancel)

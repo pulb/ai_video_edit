@@ -2,7 +2,7 @@
 # AI Video Edit for a RunPod GPU Pod: ComfyUI, PyTorch and the app. The image holds
 # no model weights: at start the app downloads the missing files of the model
 # MODEL_WORKFLOW chooses (character swap, the default, about 42 GB; image to
-# video about 37 GB) into /home/user/app/models, which should be the Pod's
+# video about 37 GB, or 25 GB with Rapid AIO) into /home/user/app/models, which should be the Pod's
 # volume, then starts ComfyUI.
 #
 # The app is installed from GitHub, so the build context can stay empty:

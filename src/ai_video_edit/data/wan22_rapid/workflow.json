@@ -1,0 +1,195 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "start.png"
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "end.png"
+    }
+  },
+  "10": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "wan2.2-i2v-rapid-aio-v10-nsfw.safetensors"
+    }
+  },
+  "14": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "shift": 8.0
+    }
+  },
+  "17": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": {
+      "clip_name": "clip_vision_h.safetensors"
+    }
+  },
+  "18": {
+    "class_type": "CLIPVisionEncode",
+    "inputs": {
+      "clip_vision": [
+        "17",
+        0
+      ],
+      "image": [
+        "1",
+        0
+      ],
+      "crop": "center"
+    }
+  },
+  "19": {
+    "class_type": "CLIPVisionEncode",
+    "inputs": {
+      "clip_vision": [
+        "17",
+        0
+      ],
+      "image": [
+        "2",
+        0
+      ],
+      "crop": "center"
+    }
+  },
+  "22": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "10",
+        1
+      ],
+      "text": ""
+    }
+  },
+  "23": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "10",
+        1
+      ],
+      "text": ""
+    }
+  },
+  "30": {
+    "class_type": "WanImageToVideo",
+    "inputs": {
+      "positive": [
+        "22",
+        0
+      ],
+      "negative": [
+        "23",
+        0
+      ],
+      "vae": [
+        "10",
+        2
+      ],
+      "width": 832,
+      "height": 480,
+      "length": 121,
+      "batch_size": 1,
+      "start_image": [
+        "1",
+        0
+      ],
+      "clip_vision_output": [
+        "18",
+        0
+      ]
+    }
+  },
+  "40": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "14",
+        0
+      ],
+      "seed": 0,
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler_ancestral",
+      "scheduler": "beta",
+      "positive": [
+        "30",
+        0
+      ],
+      "negative": [
+        "30",
+        1
+      ],
+      "latent_image": [
+        "30",
+        2
+      ],
+      "denoise": 1.0
+    }
+  },
+  "50": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "40",
+        0
+      ],
+      "vae": [
+        "10",
+        2
+      ]
+    }
+  },
+  "51": {
+    "class_type": "FrameInterpolationModelLoader",
+    "inputs": {
+      "model_name": "rife_v4.26.safetensors"
+    }
+  },
+  "52": {
+    "class_type": "FrameInterpolate",
+    "inputs": {
+      "interp_model": [
+        "51",
+        0
+      ],
+      "images": [
+        "50",
+        0
+      ],
+      "multiplier": 2
+    }
+  },
+  "53": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "52",
+        0
+      ],
+      "fps": 48.0
+    }
+  },
+  "54": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "53",
+        0
+      ],
+      "filename_prefix": "ai_video_edit/wan22_rapid",
+      "format": "mp4",
+      "format.codec": "h264"
+    }
+  }
+}

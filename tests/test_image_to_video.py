@@ -40,6 +40,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(i2v_frames(0.2), 17)
         self.assertEqual(i2v_frames(3.5), 57)
         self.assertEqual(i2v_frames(60), 161)
+        self.assertEqual(i2v_frames(5, 24), 121)
         for tenths in range(10, 101, 5):
             self.assertEqual(i2v_frames(tenths / 10) % 4, 1)
 
@@ -74,9 +75,9 @@ class FilesTest(unittest.TestCase):
             self.assertTrue(f["folder"].startswith("models/"))
 
     def test_registry(self):
-        self.assertEqual(sorted(MODELS), ["character_swap", "wan22_i2v"])
+        self.assertEqual(sorted(MODELS), ["character_swap", "wan22_i2v", "wan22_rapid"])
         self.assertIsInstance(get_model("wan22_i2v"), ImageToVideoModel)
-        with self.assertRaisesRegex(ValueError, "character_swap, wan22_i2v"):
+        with self.assertRaisesRegex(ValueError, "character_swap, wan22_i2v, wan22_rapid"):
             get_model("wan")
 
 

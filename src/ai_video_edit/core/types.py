@@ -32,6 +32,8 @@ DEFAULT_PROMPT = (
 
 # Wan 2.2 image-to-video: 16 fps, 4k + 1 frames, each side a multiple of 16.
 I2V_FPS = 16
+# Phr00t's Rapid AIO I2V merge is mostly SkyReels V2 I2V, a Wan 2.1 fine-tune at 24 fps, and its example workflow saves 24 fps.
+RAPID_FPS = 24
 I2V_FRAME_STEP = 4
 I2V_CANVAS_MULTIPLE = 16
 I2V_MIN_SECONDS = 1.0
@@ -91,10 +93,10 @@ def canvas_size(width: int, height: int, resolution: str = DEFAULT_RESOLUTION) -
             max(CANVAS_MULTIPLE, round(h / CANVAS_MULTIPLE) * CANVAS_MULTIPLE))
 
 
-def i2v_frames(seconds: float) -> int:
-    """The number of frames (4k + 1, at 16 fps) for a video of about this length, within I2V_MIN/MAX_SECONDS."""
+def i2v_frames(seconds: float, fps: int = I2V_FPS) -> int:
+    """The number of frames (4k + 1) for a video of about this length at fps, within I2V_MIN/MAX_SECONDS."""
     seconds = min(max(seconds, I2V_MIN_SECONDS), I2V_MAX_SECONDS)
-    return round(seconds * I2V_FPS / I2V_FRAME_STEP) * I2V_FRAME_STEP + 1
+    return round(seconds * fps / I2V_FRAME_STEP) * I2V_FRAME_STEP + 1
 
 
 def i2v_canvas_size(width: int, height: int, resolution: str = I2V_DEFAULT_RESOLUTION) -> Tuple[int, int]:

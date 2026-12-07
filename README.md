@@ -1,7 +1,7 @@
 # AI Video Edit
 
 A web app that edits and generates videos with open models running in a
-local ComfyUI. It runs one of two models, chosen with `MODEL_WORKFLOW` (or
+local ComfyUI. It runs one of three models, chosen with `MODEL_WORKFLOW` (or
 `--workflow`; `ai-video-edit --list-workflows` lists them):
 
 - `character_swap` (the default): swaps a character in a video, with
@@ -10,6 +10,9 @@ local ComfyUI. It runs one of two models, chosen with `MODEL_WORKFLOW` (or
 - `wan22_i2v`: turns a still image into a video, with
   [Wan 2.2 I2V A14B](https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B) and RIFE
   frame interpolation
+- `wan22_rapid`: the same with the NSFW version of Phr00t's
+  [Rapid AIO](https://huggingface.co/Phr00t/WAN2.2-14B-Rapid-AllInOne) merge
+  (experimental)
 
 Each model is a ComfyUI workflow in API format with the list of its weight
 files (`src/ai_video_edit/data/<name>/`).
@@ -56,6 +59,21 @@ tensors once after the download, so ComfyUI's own LoRA loader reads them. The
 low-noise LoRA also holds Wan 2.1 image-embedding layers that Wan 2.2 does not
 have; ComfyUI skips them with a "lora key not loaded" warning in its log.
 
+### Image to video with Rapid AIO
+
+`wan22_rapid` runs Phr00t's I2V Rapid AIO v10, NSFW version: one checkpoint
+holding the model, the text encoder and the VAE. Its model is SkyReels V2 I2V
+720p (a Wan 2.1 fine-tune) with lightx2v's and Pusa's LoRAs, merged block by
+block with Wan 2.2 I2V's low-noise expert and its Lightning LoRA, with
+community NSFW LoRAs merged in at low strengths. The workflow follows
+its example: one sampler, 4 steps at CFG 1 (`euler_ancestral`, `beta`), shift 8,
+and the start (and last) image through CLIP vision as well, as Wan 2.1 I2V
+takes it. It has the same inputs as `wan22_i2v`, without the quality choice
+and the negative prompt (CFG 1 ignores it), and generates 24 fps like SkyReels
+V2 and the merge's example workflow. The repository is no longer maintained.
+
+Its weights are about 25 GB.
+
 ### Both
 
 - the result is shown in a player and can be downloaded as MP4
@@ -75,6 +93,10 @@ downloaded under their own licenses:
   Read it before deploying: among other things it limits where and by whom
   the weights may be used.
 - Wan 2.2 and the lightx2v LoRAs: Apache-2.0.
+- Rapid AIO: its repository says Apache-2.0, but it merges SkyReels V2, which
+  is under the
+  [Skywork Community License](https://huggingface.co/Skywork/SkyReels-V2-I2V-14B-720P).
+  Read that too before deploying it.
 - RIFE 4.26: MIT.
 
 ## Running
@@ -94,6 +116,10 @@ APP_PASSWORD=... ai-video-edit
 
 ```bash
 APP_PASSWORD=... MODEL_WORKFLOW=wan22_i2v ai-video-edit
+```
+
+```bash
+APP_PASSWORD=... MODEL_WORKFLOW=wan22_rapid ai-video-edit
 ```
 
 The UI is then at http://localhost:7860. The weights go to the checkout's `models` folder.

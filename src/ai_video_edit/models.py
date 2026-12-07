@@ -5,8 +5,11 @@ from typing import Dict, Type
 from ai_video_edit.character_swap import CharacterSwapModel
 from ai_video_edit.comfy_model import ComfyModel
 from ai_video_edit.image_to_video import ImageToVideoModel
+from ai_video_edit.rapid_image_to_video import RapidImageToVideoModel
 
-MODELS: Dict[str, Type[ComfyModel]] = {model.name: model for model in (CharacterSwapModel, ImageToVideoModel)}
+MODELS: Dict[str, Type[ComfyModel]] = {
+    model.name: model for model in (CharacterSwapModel, ImageToVideoModel, RapidImageToVideoModel)
+}
 DEFAULT_MODEL = CharacterSwapModel.name
 
 

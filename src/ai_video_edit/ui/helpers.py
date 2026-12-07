@@ -102,13 +102,15 @@ def describe_video(seconds: Optional[float], width: Optional[int], height: Optio
     return " · ".join(parts)
 
 
-def describe_i2v(image_size: Optional[Tuple[int, int]], resolution: str, seconds: float, interpolation: int) -> str:
+def describe_i2v(
+    image_size: Optional[Tuple[int, int]], resolution: str, seconds: float, interpolation: int, fps: int = I2V_FPS,
+) -> str:
     """The line under the image-to-video settings: what is generated, e.g. "5.0 s: 81 frames at 832 × 480, 16 fps, interpolated to 32 fps"."""
-    frames = i2v_frames(seconds)
-    text = f"{format_duration((frames - 1) / I2V_FPS)}: {frames} frames"
+    frames = i2v_frames(seconds, fps)
+    text = f"{format_duration((frames - 1) / fps)}: {frames} frames"
     if image_size:
         text += " at {} × {}".format(*i2v_canvas_size(*image_size, resolution))
-    text += f", {I2V_FPS} fps"
+    text += f", {fps} fps"
     if interpolation > 1:
-        text += f", interpolated to {I2V_FPS * interpolation} fps"
+        text += f", interpolated to {fps * interpolation} fps"
     return text

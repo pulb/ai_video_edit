@@ -36,6 +36,7 @@ class HelpersTest(unittest.TestCase):
                          "5.0 s: 81 frames at 832 × 480, 16 fps, interpolated to 32 fps")
         self.assertEqual(helpers.describe_i2v((1000, 1000), "720p (slower)", 10, 4),
                          "10.0 s: 161 frames at 960 × 960, 16 fps, interpolated to 64 fps")
+        self.assertEqual(helpers.describe_i2v(None, "480p", 5, 2, 24), "5.0 s: 121 frames, 24 fps, interpolated to 48 fps")
 
     def test_storage_secret(self):
         with mock.patch.dict(os.environ, {}, clear=True):

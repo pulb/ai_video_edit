@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The image-to-video model's inputs: the start image, an optional last image, the prompt and the settings."""
-from typing import List, Optional, Tuple
+"""The image-to-video models' inputs: the start image, an optional last image, the prompt and the settings."""
+from typing import Dict, List, Optional, Tuple
 
 from nicegui import ui
 
 from ai_video_edit.core.errors import GenerationError
 from ai_video_edit.core.types import (
     DEFAULT_INTERPOLATION, DEFAULT_NEGATIVE_PROMPT, I2V_DEFAULT_RESOLUTION, I2V_DEFAULT_SECONDS, I2V_FPS, I2V_MAX_SECONDS,
-    I2V_MIN_SECONDS, I2V_RESOLUTIONS, MIN_IMAGE_SIDE, ImageToVideoParams, Quality,
+    I2V_MIN_SECONDS, I2V_RESOLUTIONS, MIN_IMAGE_SIDE, RAPID_FPS, ImageToVideoParams, Quality,
 )
 from ai_video_edit.core.uploads import image_size
 from ai_video_edit.ui.building_blocks import CARD_CLASSES, PhotoSlot, SeedFields, hint, info_button, section_title
@@ -32,16 +32,19 @@ QUALITY_INFO = (
     "Turbo uses speed-up LoRAs, which tend to slow the motion down. Balanced runs the first steps, which decide "
     "the motion, without them, and the rest with them. Full runs without them."
 )
-INTERPOLATION_OPTIONS = {
-    1: f"Off ({I2V_FPS} fps)",
-    2: f"2× ({2 * I2V_FPS} fps)",
-    4: f"4× ({4 * I2V_FPS} fps)",
-}
 INTERPOLATION_INFO = (
-    f"Wan 2.2 generates {I2V_FPS} frames per second. Frame interpolation (RIFE) adds frames between them for "
+    "The model generates {fps} frames per second. Frame interpolation (RIFE) adds frames between them for "
     "smoother motion; it takes a few seconds and does not change the length."
 )
-DURATION_INFO = "Wan 2.2 is trained on 5-second videos; longer ones can loop or drift."
+DURATION_INFO = "The model is trained on 5-second videos; longer ones can loop or drift."
+RAPID_NOTE = (
+    "Phr00t's Rapid AIO (NSFW version): one merged model with the speed-up built in, 4 steps without guidance, so no negative "
+    f"prompt. It generates {RAPID_FPS} frames per second."
+)
+
+
+def interpolation_options(fps: int) -> Dict[int, str]:
+    return {1: f"Off ({fps} fps)", 2: f"2× ({2 * fps} fps)", 4: f"4× ({4 * fps} fps)"}
 
 
 class ImageToVideoForm:
@@ -49,6 +52,10 @@ class ImageToVideoForm:
 
     result_placeholder = "The generated video appears here"
     download_stem = "image_to_video"
+    fps = I2V_FPS
+    quality_options: Optional[Dict[str, str]] = QUALITY_OPTIONS  # None: Turbo only, no choice
+    uses_negative_prompt = True
+    note = ""  # shown above the settings
 
     def __init__(self) -> None:
         self._start_size: Optional[Tuple[int, int]] = None
@@ -66,18 +73,24 @@ class ImageToVideoForm:
             section_title("Prompt")
             hint(PROMPT_HINT)
             self.prompt = ui.textarea(label="Prompt").props("rows=4 outlined dark").classes("w-full")
-            with ui.expansion("Negative prompt").classes("w-full text-sm text-gray-400"):
-                hint(NEGATIVE_HINT)
-                self.negative_prompt = ui.textarea(value=DEFAULT_NEGATIVE_PROMPT).props("rows=3 outlined dark").classes("w-full")
+            self.negative_prompt = None
+            if self.uses_negative_prompt:
+                with ui.expansion("Negative prompt").classes("w-full text-sm text-gray-400"):
+                    hint(NEGATIVE_HINT)
+                    self.negative_prompt = ui.textarea(value=DEFAULT_NEGATIVE_PROMPT).props("rows=3 outlined dark").classes("w-full")
 
             section_title("Settings")
+            if self.note:
+                hint(self.note)
             self.resolution = ui.select(list(I2V_RESOLUTIONS), value=I2V_DEFAULT_RESOLUTION, label="Resolution").props("outlined dark").classes("w-full")
+            self.quality = None
+            if self.quality_options:
+                with ui.row().classes("w-full items-center no-wrap gap-0"):
+                    self.quality = ui.select(self.quality_options, value=Quality.TURBO.value, label="Quality").props("outlined dark").classes("flex-1")
+                    info_button(QUALITY_INFO)
             with ui.row().classes("w-full items-center no-wrap gap-0"):
-                self.quality = ui.select(QUALITY_OPTIONS, value=Quality.TURBO.value, label="Quality").props("outlined dark").classes("flex-1")
-                info_button(QUALITY_INFO)
-            with ui.row().classes("w-full items-center no-wrap gap-0"):
-                self.interpolation = ui.select(INTERPOLATION_OPTIONS, value=DEFAULT_INTERPOLATION, label="Frame interpolation").props("outlined dark").classes("flex-1")
-                info_button(INTERPOLATION_INFO)
+                self.interpolation = ui.select(interpolation_options(self.fps), value=DEFAULT_INTERPOLATION, label="Frame interpolation").props("outlined dark").classes("flex-1")
+                info_button(INTERPOLATION_INFO.format(fps=self.fps))
             with ui.column().classes("w-full gap-0"):
                 with ui.row().classes("w-full items-center no-wrap gap-0"):
                     ui.label("Duration in seconds").classes("text-xs text-gray-400")
@@ -97,7 +110,9 @@ class ImageToVideoForm:
         self._update_info()
 
     def _update_info(self) -> None:
-        self.info.set_text(describe_i2v(self._start_size, self.resolution.value, float(self.seconds.value), int(self.interpolation.value)))
+        self.info.set_text(describe_i2v(
+            self._start_size, self.resolution.value, float(self.seconds.value), int(self.interpolation.value), self.fps,
+        ))
 
     def params(self) -> ImageToVideoParams:
         """The request the inputs describe; raises GenerationError for one that cannot run."""
@@ -109,10 +124,10 @@ class ImageToVideoForm:
             image_path=self.start.path,
             end_image_path=self.end.path,
             prompt=self.prompt.value,
-            negative_prompt=self.negative_prompt.value or "",
+            negative_prompt=(self.negative_prompt.value or "") if self.negative_prompt else "",
             seconds=float(self.seconds.value),
             resolution=self.resolution.value,
-            quality=Quality(self.quality.value),
+            quality=Quality(self.quality.value) if self.quality else Quality.TURBO,
             interpolation=int(self.interpolation.value),
             seed=self.seed.value(),
         )
@@ -121,3 +136,10 @@ class ImageToVideoForm:
     def uploads(params: ImageToVideoParams) -> List[str]:
         """The uploaded files the request uses, which the working folder's trim must keep."""
         return [p for p in (params.image_path, params.end_image_path) if p]
+
+
+class RapidImageToVideoForm(ImageToVideoForm):
+    fps = RAPID_FPS
+    quality_options = None
+    uses_negative_prompt = False
+    note = RAPID_NOTE
