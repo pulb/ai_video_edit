@@ -1,0 +1,87 @@
+# RunPod
+
+AI Video Edit runs in a RunPod GPU Pod from the image built from
+`deployments/runpod/Dockerfile`.
+
+## The image
+
+`.github/workflows/docker.yml` (*Build Docker image*) runs the tests, then
+builds the image and pushes it to `ghcr.io/<owner>/<repo>`, on pushes to `main`
+that touch the app, its tests, the Dockerfile or the workflows, and on `v*`
+tags. The image installs the app from GitHub at the commit being built, so the
+repository must be public. Make the GHCR package public too (GitHub: the
+package's settings → Change visibility), or give the Pod registry credentials.
+
+Every build is tagged `sha-<short commit>`, builds of `main` also `latest`, and
+tag builds the tag. To try a branch, run the workflow on it (GitHub: Actions →
+Build Docker image → Run workflow) and use the `sha-` tag it pushes.
+
+The model runs in ComfyUI inside the Pod. The image holds no weights: at start
+the app downloads the missing files (about 42 GB, listed in
+`src/ai_video_edit/data/models.json`) from Hugging Face, checks their SHA-256 and
+then starts ComfyUI. The page's header shows the download and start-up
+progress; *Generate* is enabled once ComfyUI is ready.
+
+## Pod setup
+
+1. Create a Pod from the image, exposing HTTP port `7860`. Choose a GPU with
+   at least 48 GB of VRAM (80 GB lets the app keep every weight on the GPU)
+   and filter the Pod's hosts by CUDA version 13.0 or newer: the image's
+   PyTorch is a CUDA 13 build, which ComfyUI needs for the int8 weights' fast
+   kernels. Give the container at least 64 GB of RAM.
+2. Set the Pod's volume mount path to `/home/user/app/models`
+   (`--volume-mount-path` with `runpodctl`) with at least 50 GB, so the
+   weights are downloaded once. RunPod mounts the volume at `/workspace` by
+   default, which leaves the weights on the container disk, and that is wiped
+   whenever the Pod stops or restarts. The Pod's own volume disk keeps them
+   until the Pod is terminated. A network volume keeps them after that too, but
+   it can only be attached when the Pod is created.
+3. Set these Pod environment variables (as secrets):
+
+   | Variable | |
+   |---|---|
+   | `APP_PASSWORD` | Required. The password of the login page. RunPod's HTTP proxy is public and has no login of its own, so the app does not start without it. |
+   | `HF_TOKEN` | Optional. A Hugging Face token, sent to Hugging Face only. The repositories are not gated; a token only raises the download rate limits. |
+
+4. Open the Pod's port 7860 and log in.
+
+The weights are under the
+[MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE);
+read it before deploying.
+
+## Generation time and memory
+
+A generation runs the text encoder, then the sampler (8 steps with *Turbo*,
+20 with *Full*), then the video and audio decoders. Its time grows with the
+clip's length and the resolution; 3 to 5 seconds at 768p is the LoRA's tested
+range. The progress overlay shows the sampler's steps.
+
+Unless `COMFY_EXTRA_ARGS` is set, the app starts ComfyUI with
+`--highvram --disable-dynamic-vram` when the GPU's free memory holds the
+weights plus 20 GB, and with ComfyUI's defaults (moving weights between RAM and
+GPU as needed) otherwise. The choice is in the log.
+
+## Settings
+
+| Variable | Default | |
+|---|---|---|
+| `APP_STORAGE_SECRET` | derived from `APP_PASSWORD` | Signs the login cookie. Set it to a random value to log everyone out on restart. |
+| `AI_VIDEO_EDIT_WORK_MAX_SIZE` | `4g` | Cap of the working folder (uploads, prepared clips, results, ComfyUI's input and output), in RAM under `/dev/shm`. The oldest files are deleted first. It cannot exceed 90% of `/dev/shm`; the app warns at start if it had to lower it (`df -h /dev/shm` in the Pod shows its size). |
+| `AI_VIDEO_EDIT_WORK_DIR` | `/dev/shm/ai_video_edit` | The working folder. |
+| `COMFY_GENERATION_TIMEOUT` | `1200` | Seconds a generation may go without any progress report before it is abandoned (loading the weights reports none). |
+| `COMFY_GENERATION_MAX_TIME` | `3600` | Seconds a generation may take in all, waiting in the queue included. |
+| `COMFY_EXTRA_ARGS` | (chosen by the app) | Extra command line arguments for ComfyUI, e.g. `--lowvram`. If set, even to an empty value, they are used as they are. |
+| `DOWNLOAD_CONNECTIONS` | `16` | Parts of a file downloaded at once (at most 32). |
+| `CUDA_VISIBLE_DEVICES` | (all) | The GPUs ComfyUI may use; it uses the first. |
+
+## When the app cannot start
+
+The page says which part failed (a missing `APP_PASSWORD`, an invalid
+setting, ComfyUI missing); the details are in the Pod's logs. A failed
+download or a ComfyUI that does not start is shown in the page's header.
+
+## Updating
+
+Change the Pod's image to the new tag, e.g.
+`runpodctl pod update <pod-id> --image ghcr.io/<owner>/<repo>:latest`. The Pod
+restarts on it; weights on its volume are kept.

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Installs the app and runs the tests (no GPU, ComfyUI or network needed),
+# plus an import of the UI module, which the tests do not reach.
+name: Tests
+
+# On main and tags the Docker image workflow runs these tests before it builds.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is the Docker image's Python; 3.10 the oldest pyproject.toml allows.
+        python-version: ["3.10", "3.11"]
+    steps:
+      # Full history: setuptools-scm derives the version from the tags.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: pip install . pyflakes
+
+      - name: Check
+        run: python -m pyflakes src tests
+
+      # The installed package, not src/: the package data (workflow, model
+      # list, stylesheet) must have been installed with it.
+      - name: Import the UI
+        working-directory: tests
+        run: python -c "import ai_video_edit.ui.gui"
+
+      - name: Test
+        working-directory: tests
+        run: python -m unittest discover -s . -t .

@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>AI Video Edit</title>
+  <defs>
+    <clipPath id="strip"><rect width="42" height="8" rx="2"/></clipPath>
+  </defs>
+  <!-- The board -->
+  <rect x="3.5" y="29" width="41" height="30.5" rx="4" fill="#2f2f35" stroke="#71717a" stroke-width="1"/>
+  <path d="M18 37v14l12-7z" fill="#7c3aed"/>
+  <!-- The fixed bar and the opened clapper arm, both striped -->
+  <g transform="translate(3 22)" clip-path="url(#strip)">
+    <rect width="42" height="8" fill="#fafafa"/>
+    <path d="M2 8l6-8h6l-6 8zM16 8l6-8h6l-6 8zM30 8l6-8h6l-6 8z" fill="#27272a"/>
+  </g>
+  <g transform="translate(3 21.5) rotate(-18) translate(0 -8)" clip-path="url(#strip)">
+    <rect width="42" height="8" fill="#fafafa"/>
+    <path d="M2 0l6 8h6l-6-8zM16 0l6 8h6l-6-8zM30 0l6 8h6l-6-8z" fill="#27272a"/>
+  </g>
+  <!-- The AI sparkles, over the board's upper right corner -->
+  <g fill="#8b3fe0">
+    <path d="M50 14q2 10 12 12q-10 2-12 12q-2-10-12-12q10-2 12-12z"/>
+    <path d="M39 6q1.1 5.4 6.5 6.5q-5.4 1.1-6.5 6.5q-1.1-5.4-6.5-6.5q5.4-1.1 6.5-6.5z"/>
+    <path d="M51 2q0.7 2.8 3.5 3.5q-2.8 0.7-3.5 3.5q-0.7-2.8-3.5-3.5q2.8-0.7 3.5-3.5z"/>
+  </g>
+</svg>
