@@ -1,0 +1,292 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "start.png"
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "end.png"
+    }
+  },
+  "10": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "wan2.2-rapid-mega-aio-nsfw-v12.2.safetensors"
+    }
+  },
+  "14": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "shift": 8.0
+    }
+  },
+  "22": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "10",
+        1
+      ],
+      "text": ""
+    }
+  },
+  "23": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "10",
+        1
+      ],
+      "text": ""
+    }
+  },
+  "24": {
+    "class_type": "ImageBatch",
+    "inputs": {
+      "image1": [
+        "33",
+        0
+      ],
+      "image2": [
+        "34",
+        0
+      ]
+    }
+  },
+  "25": {
+    "class_type": "ImageBatch",
+    "inputs": {
+      "image1": [
+        "24",
+        0
+      ],
+      "image2": [
+        "33",
+        0
+      ]
+    }
+  },
+  "26": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "25",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "30": {
+    "class_type": "WanVaceToVideo",
+    "inputs": {
+      "positive": [
+        "22",
+        0
+      ],
+      "negative": [
+        "23",
+        0
+      ],
+      "vae": [
+        "10",
+        2
+      ],
+      "width": 832,
+      "height": 480,
+      "length": 81,
+      "batch_size": 1,
+      "strength": 1.0,
+      "control_video": [
+        "38",
+        0
+      ],
+      "control_masks": [
+        "26",
+        0
+      ]
+    }
+  },
+  "31": {
+    "class_type": "ImageScale",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "width": 832,
+      "height": 480,
+      "crop": "center"
+    }
+  },
+  "32": {
+    "class_type": "ImageScale",
+    "inputs": {
+      "image": [
+        "2",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "width": 832,
+      "height": 480,
+      "crop": "center"
+    }
+  },
+  "33": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 832,
+      "height": 480,
+      "batch_size": 1,
+      "color": 0
+    }
+  },
+  "34": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 832,
+      "height": 480,
+      "batch_size": 79,
+      "color": 16777215
+    }
+  },
+  "35": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 832,
+      "height": 480,
+      "batch_size": 79,
+      "color": 0
+    }
+  },
+  "36": {
+    "class_type": "ImageBlend",
+    "inputs": {
+      "image1": [
+        "35",
+        0
+      ],
+      "image2": [
+        "34",
+        0
+      ],
+      "blend_factor": 0.5,
+      "blend_mode": "normal"
+    }
+  },
+  "37": {
+    "class_type": "ImageBatch",
+    "inputs": {
+      "image1": [
+        "31",
+        0
+      ],
+      "image2": [
+        "36",
+        0
+      ]
+    }
+  },
+  "38": {
+    "class_type": "ImageBatch",
+    "inputs": {
+      "image1": [
+        "37",
+        0
+      ],
+      "image2": [
+        "32",
+        0
+      ]
+    }
+  },
+  "40": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "14",
+        0
+      ],
+      "seed": 0,
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "dpmpp_sde",
+      "scheduler": "beta",
+      "positive": [
+        "30",
+        0
+      ],
+      "negative": [
+        "30",
+        1
+      ],
+      "latent_image": [
+        "30",
+        2
+      ],
+      "denoise": 1.0
+    }
+  },
+  "50": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "40",
+        0
+      ],
+      "vae": [
+        "10",
+        2
+      ]
+    }
+  },
+  "51": {
+    "class_type": "FrameInterpolationModelLoader",
+    "inputs": {
+      "model_name": "rife_v4.26.safetensors"
+    }
+  },
+  "52": {
+    "class_type": "FrameInterpolate",
+    "inputs": {
+      "interp_model": [
+        "51",
+        0
+      ],
+      "images": [
+        "50",
+        0
+      ],
+      "multiplier": 2
+    }
+  },
+  "53": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "52",
+        0
+      ],
+      "fps": 32.0
+    }
+  },
+  "54": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "53",
+        0
+      ],
+      "filename_prefix": "ai_video_edit/wan22_mega",
+      "format": "mp4",
+      "format.codec": "h264"
+    }
+  }
+}

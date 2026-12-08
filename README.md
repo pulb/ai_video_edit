@@ -1,7 +1,7 @@
 # AI Video Edit
 
 A web app that edits and generates videos with open models running in a
-local ComfyUI. It runs one of three models, chosen with `MODEL_WORKFLOW` (or
+local ComfyUI. It runs one of four models, chosen with `MODEL_WORKFLOW` (or
 `--workflow`; `ai-video-edit --list-workflows` lists them):
 
 - `character_swap` (the default): swaps a character in a video, with
@@ -12,6 +12,8 @@ local ComfyUI. It runs one of three models, chosen with `MODEL_WORKFLOW` (or
   frame interpolation
 - `wan22_rapid`: the same with the NSFW version of Phr00t's
   [Rapid AIO](https://huggingface.co/Phr00t/WAN2.2-14B-Rapid-AllInOne) merge
+  (experimental)
+- `wan22_mega`: the same with the NSFW version of the Rapid AIO Mega merge
   (experimental)
 
 Each model is a ComfyUI workflow in API format with the list of its weight
@@ -74,6 +76,21 @@ V2 and the merge's example workflow. The repository is no longer maintained.
 
 Its weights are about 25 GB.
 
+### Image to video with Rapid AIO Mega
+
+`wan22_mega` runs Phr00t's Rapid AIO Mega v12.2, NSFW version: one checkpoint
+built on Wan 2.2 Fun VACE's low-noise model (bf16), with lightx2v's and rCM's
+4-step LoRAs and community NSFW LoRAs merged in, plus the text encoder and the
+VAE. The workflow follows its example and the sampling stored in the
+checkpoint: one sampler, 4 steps at CFG 1 (`dpmpp_sde`, `beta`), shift 8, at
+16 fps. The start (and last) image reach the model through VACE
+(`WanVaceToVideo`): a control video with the images and grey frames between,
+and a mask that keeps the images. The example makes these with a custom node
+(`WanVideoVACEStartToEndFrame`); here ComfyUI's built-in nodes make the same.
+It has the same inputs as `wan22_rapid`.
+
+Its weights are about 23 GB.
+
 ### Both
 
 - the result is shown in a player and can be downloaded as MP4
@@ -93,7 +110,8 @@ downloaded under their own licenses:
   Read it before deploying: among other things it limits where and by whom
   the weights may be used.
 - Wan 2.2 and the lightx2v LoRAs: Apache-2.0.
-- Rapid AIO: its repository says Apache-2.0, but it merges SkyReels V2, which
+- Rapid AIO and Rapid AIO Mega: their repository says Apache-2.0. Rapid AIO
+  merges SkyReels V2, which
   is under the
   [Skywork Community License](https://huggingface.co/Skywork/SkyReels-V2-I2V-14B-720P).
   Read that too before deploying it.
@@ -120,6 +138,10 @@ APP_PASSWORD=... MODEL_WORKFLOW=wan22_i2v ai-video-edit
 
 ```bash
 APP_PASSWORD=... MODEL_WORKFLOW=wan22_rapid ai-video-edit
+```
+
+```bash
+APP_PASSWORD=... MODEL_WORKFLOW=wan22_mega ai-video-edit
 ```
 
 The UI is then at http://localhost:7860. The weights go to the checkout's `models` folder.

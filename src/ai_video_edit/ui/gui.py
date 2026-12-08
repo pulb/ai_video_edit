@@ -27,14 +27,15 @@ from ai_video_edit.ui.character_swap_form import CharacterSwapForm
 from ai_video_edit.ui.helpers import (
     HOST, PORT, PRIMARY_COLOR, RECENT_FILES_KEPT, describe_error, describe_progress, progress_fraction,
 )
-from ai_video_edit.ui.image_to_video_form import ImageToVideoForm, RapidImageToVideoForm
+from ai_video_edit.ui.image_to_video_form import ImageToVideoForm, MegaImageToVideoForm, RapidImageToVideoForm
 from ai_video_edit.ui.login import install_password_login
 from ai_video_edit.version import VERSION
 
 # Each model's inputs. A form builds its cards where it is created and has
 # params() (raising GenerationError), uploads(params), seed (SeedFields),
 # result_placeholder and download_stem.
-FORMS = {"character_swap": CharacterSwapForm, "wan22_i2v": ImageToVideoForm, "wan22_rapid": RapidImageToVideoForm}
+FORMS = {"character_swap": CharacterSwapForm, "wan22_i2v": ImageToVideoForm, "wan22_rapid": RapidImageToVideoForm,
+         "wan22_mega": MegaImageToVideoForm}
 
 
 # --- Page sections ---

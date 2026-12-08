@@ -41,6 +41,10 @@ RAPID_NOTE = (
     "Phr00t's Rapid AIO (NSFW version): one merged model with the speed-up built in, 4 steps without guidance, so no negative "
     f"prompt. It generates {RAPID_FPS} frames per second."
 )
+MEGA_NOTE = (
+    "Phr00t's Rapid AIO Mega (NSFW version): one merged model with the speed-up built in, 4 steps without "
+    "guidance, so no negative prompt. The start and last image reach it through VACE."
+)
 
 
 def interpolation_options(fps: int) -> Dict[int, str]:
@@ -143,3 +147,9 @@ class RapidImageToVideoForm(ImageToVideoForm):
     quality_options = None
     uses_negative_prompt = False
     note = RAPID_NOTE
+
+
+class MegaImageToVideoForm(ImageToVideoForm):
+    quality_options = None
+    uses_negative_prompt = False
+    note = MEGA_NOTE

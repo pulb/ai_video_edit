@@ -1,0 +1,21 @@
+{
+  "vram_headroom_gb": 16,
+  "files": [
+    {
+      "role": "checkpoint",
+      "name": "wan2.2-rapid-mega-aio-nsfw-v12.2.safetensors",
+      "folder": "models/checkpoints",
+      "url": "https://huggingface.co/Phr00t/WAN2.2-14B-Rapid-AllInOne/resolve/main/Mega-v12/wan2.2-rapid-mega-aio-nsfw-v12.2.safetensors",
+      "size": 23284018448,
+      "sha256": "97c9f3f993c463e22497a6f85bc428dda047bd2d381383a8e77e26ded6312b1e"
+    },
+    {
+      "role": "frame_interpolation_model",
+      "name": "rife_v4.26.safetensors",
+      "folder": "models/frame_interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
+      "size": 22674688,
+      "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94"
+    }
+  ]
+}
