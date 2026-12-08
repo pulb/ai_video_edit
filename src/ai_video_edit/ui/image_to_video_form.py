@@ -45,6 +45,10 @@ MEGA_NOTE = (
     "Phr00t's Rapid AIO Mega (NSFW version): one merged model with the speed-up built in, 4 steps without "
     "guidance, so no negative prompt. The start and last image reach it through VACE."
 )
+DIFFUSERS_NOTE = (
+    "WAMU v2 (a Wan 2.2 merge with the speed-up built in) run with diffusers, as r3gm's Space runs it: 6 steps "
+    "without guidance, so no negative prompt."
+)
 
 
 def interpolation_options(fps: int) -> Dict[int, str]:
@@ -153,3 +157,9 @@ class MegaImageToVideoForm(ImageToVideoForm):
     quality_options = None
     uses_negative_prompt = False
     note = MEGA_NOTE
+
+
+class DiffusersImageToVideoForm(ImageToVideoForm):
+    quality_options = None
+    uses_negative_prompt = False
+    note = DIFFUSERS_NOTE

@@ -11,11 +11,16 @@ requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 dependencies = [
+    "accelerate==1.13.0",
     "av",
+    "diffusers==0.38.0",
+    "ftfy",
     "numpy",
     "pillow",
     "nicegui==3.18.0",
     "requests",
+    "torchao==0.17.0",
+    "transformers>=4.57",
     "websocket-client",
 ]
 

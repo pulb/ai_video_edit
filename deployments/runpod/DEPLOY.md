@@ -16,11 +16,11 @@ Every build is tagged `sha-<short commit>`, builds of `main` also `latest`, and
 tag builds the tag. To try a branch, run the workflow on it (GitHub: Actions →
 Build Docker image → Run workflow) and use the `sha-` tag it pushes.
 
-The model runs in ComfyUI inside the Pod; `MODEL_WORKFLOW` chooses which
+The model runs in ComfyUI inside the Pod (`wan22_diffusers` with diffusers, in the app's process); `MODEL_WORKFLOW` chooses which
 (see *Settings*). The image holds no weights: at start the app downloads the
 model's missing files (about 42 GB for `character_swap`, 37 GB for
-`wan22_i2v`, 25 GB for `wan22_rapid`, 23 GB for `wan22_mega`, listed in `src/ai_video_edit/data/<name>/files.json`) from
-Hugging Face, checks their SHA-256 and then starts ComfyUI. The page's header shows the download and start-up
+`wan22_i2v`, 25 GB for `wan22_rapid`, 23 GB for `wan22_mega`, 69 GB for `wan22_diffusers`, listed in `src/ai_video_edit/data/<name>/files.json`) from
+Hugging Face, checks their SHA-256 and then starts ComfyUI (or loads the diffusers pipeline). The page's header shows the download and start-up
 progress; *Generate* is enabled once ComfyUI is ready.
 
 ## Pod setup
@@ -31,8 +31,8 @@ progress; *Generate* is enabled once ComfyUI is ready.
    PyTorch is a CUDA 13 build, which ComfyUI needs for MiniMax-H3's int8
    weights' fast kernels. Give the container at least 64 GB of RAM.
 2. Set the Pod's volume mount path to `/home/user/app/models`
-   (`--volume-mount-path` with `runpodctl`) with at least 50 GB (130 GB to
-   switch between all four models), so the
+   (`--volume-mount-path` with `runpodctl`) with at least 50 GB (75 GB for
+   `wan22_diffusers`, 200 GB to switch between all five models), so the
    weights are downloaded once. RunPod mounts the volume at `/workspace` by
    default, which leaves the weights on the container disk, and that is wiped
    whenever the Pod stops or restarts. The Pod's own volume disk keeps them
@@ -44,7 +44,7 @@ progress; *Generate* is enabled once ComfyUI is ready.
    |---|---|
    | `APP_PASSWORD` | Required. The password of the login page. RunPod's HTTP proxy is public and has no login of its own, so the app does not start without it. |
    | `HF_TOKEN` | Optional. A Hugging Face token, sent to Hugging Face only. The repositories are not gated; a token only raises the download rate limits. |
-   | `MODEL_WORKFLOW` | Optional. `wan22_i2v` for image to video, `wan22_rapid` or `wan22_mega` for image to video with Phr00t's Rapid AIO or Rapid AIO Mega; the default is `character_swap`. Not a secret. |
+   | `MODEL_WORKFLOW` | Optional. `wan22_i2v` for image to video, `wan22_rapid` or `wan22_mega` for image to video with Phr00t's Rapid AIO or Rapid AIO Mega, `wan22_diffusers` for image to video with WAMU v2 in diffusers; the default is `character_swap`. Not a secret. |
 
 4. Open the Pod's port 7860 and log in.
 
@@ -76,11 +76,15 @@ weights plus some headroom (20 GB for character swap, 16 GB for the image to
 video models), and with ComfyUI's defaults (moving weights between RAM and GPU as
 needed) otherwise. The choice is in the log.
 
+`wan22_diffusers` keeps its quantized weights on the GPU (about 35 GB), so it
+needs a 48 GB GPU; on Ada (L40S, RTX 6000 Ada) or newer the experts run in fp8,
+on older GPUs (A40, A6000, A100) in int8 weights, which is slower.
+
 ## Settings
 
 | Variable | Default | |
 |---|---|---|
-| `MODEL_WORKFLOW` | `character_swap` | The model: `character_swap` (swap a character in a video), `wan22_i2v` (image to video), `wan22_rapid` (image to video with Phr00t's Rapid AIO) or `wan22_mega` (image to video with Phr00t's Rapid AIO Mega). |
+| `MODEL_WORKFLOW` | `character_swap` | The model: `character_swap` (swap a character in a video), `wan22_i2v` (image to video), `wan22_rapid` (image to video with Phr00t's Rapid AIO), `wan22_mega` (image to video with Phr00t's Rapid AIO Mega) or `wan22_diffusers` (image to video with WAMU v2 in diffusers). |
 | `APP_STORAGE_SECRET` | derived from `APP_PASSWORD` | Signs the login cookie. Set it to a random value to log everyone out on restart. |
 | `AI_VIDEO_EDIT_WORK_MAX_SIZE` | `4g` | Cap of the working folder (uploads, prepared clips, results, ComfyUI's input and output), in RAM under `/dev/shm`. The oldest files are deleted first. It cannot exceed 90% of `/dev/shm`; the app warns at start if it had to lower it (`df -h /dev/shm` in the Pod shows its size). |
 | `AI_VIDEO_EDIT_WORK_DIR` | `/dev/shm/ai_video_edit` | The working folder. |

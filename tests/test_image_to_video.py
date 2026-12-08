@@ -75,9 +75,9 @@ class FilesTest(unittest.TestCase):
             self.assertTrue(f["folder"].startswith("models/"))
 
     def test_registry(self):
-        self.assertEqual(sorted(MODELS), ["character_swap", "wan22_i2v", "wan22_mega", "wan22_rapid"])
+        self.assertEqual(sorted(MODELS), ["character_swap", "wan22_diffusers", "wan22_i2v", "wan22_mega", "wan22_rapid"])
         self.assertIsInstance(get_model("wan22_i2v"), ImageToVideoModel)
-        with self.assertRaisesRegex(ValueError, "character_swap, wan22_i2v, wan22_mega, wan22_rapid"):
+        with self.assertRaisesRegex(ValueError, "character_swap, wan22_diffusers, wan22_i2v, wan22_mega, wan22_rapid"):
             get_model("wan")
 
 

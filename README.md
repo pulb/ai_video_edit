@@ -1,7 +1,7 @@
 # AI Video Edit
 
 A web app that edits and generates videos with open models running in a
-local ComfyUI. It runs one of four models, chosen with `MODEL_WORKFLOW` (or
+local ComfyUI. It runs one of five models, chosen with `MODEL_WORKFLOW` (or
 `--workflow`; `ai-video-edit --list-workflows` lists them):
 
 - `character_swap` (the default): swaps a character in a video, with
@@ -15,9 +15,13 @@ local ComfyUI. It runs one of four models, chosen with `MODEL_WORKFLOW` (or
   (experimental)
 - `wan22_mega`: the same with the NSFW version of the Rapid AIO Mega merge
   (experimental)
+- `wan22_diffusers`: the same with the WAMU v2 merge, run with diffusers
+  instead of ComfyUI as r3gm's
+  [Space](https://huggingface.co/spaces/r3gm/wan2-2-fp8da-aoti-preview) runs it
+  (experimental)
 
-Each model is a ComfyUI workflow in API format with the list of its weight
-files (`src/ai_video_edit/data/<name>/`).
+Each model but `wan22_diffusers` is a ComfyUI workflow in API format with the
+list of its weight files (`src/ai_video_edit/data/<name>/`).
 
 ### Character swap
 
@@ -91,6 +95,24 @@ It has the same inputs as `wan22_rapid`.
 
 Its weights are about 23 GB.
 
+### Image to video with diffusers
+
+`wan22_diffusers` runs diffusers' `WanImageToVideoPipeline` in the app's own
+process, as r3gm's Space `wan2-2-fp8da-aoti-preview` does (without its prompt
+enhancement): the
+[WAMU v2](https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING)
+checkpoint (Wan 2.2 I2V A14B with the Lightning speed-up merged in, in
+diffusers format) at the Space's defaults: 6 steps at CFG 1 with the
+checkpoint's UniPC scheduler (shift 3), at 16 fps. As in the Space, torchao
+quantizes the two experts to fp8 (weights and activations; on a GPU older than
+Ada, which has no fp8, to int8 weights) and the text encoder to int8 weights.
+The Space's ahead-of-time compiled blocks, built for its ZeroGPU hardware,
+and its safety checker are left out. ComfyUI is not started; frame
+interpolation runs ComfyUI's RIFE 4.26 in the app's process. It has the same
+inputs as `wan22_rapid`.
+
+Its weights are about 69 GB (the checkpoint is stored unquantized, in bf16).
+
 ### Both
 
 - the result is shown in a player and can be downloaded as an animated WebP
@@ -117,6 +139,9 @@ downloaded under their own licenses:
   is under the
   [Skywork Community License](https://huggingface.co/Skywork/SkyReels-V2-I2V-14B-720P).
   Read that too before deploying it.
+- WAMU v2: its repository states no license. It is a merge of Wan 2.2
+  (Apache-2.0) and LoRAs; check its terms before deploying it.
+- diffusers, torchao and accelerate (installed with the app): Apache-2.0 or BSD-3-Clause.
 - RIFE 4.26: MIT.
 
 ## Running
@@ -144,6 +169,10 @@ APP_PASSWORD=... MODEL_WORKFLOW=wan22_rapid ai-video-edit
 
 ```bash
 APP_PASSWORD=... MODEL_WORKFLOW=wan22_mega ai-video-edit
+```
+
+```bash
+APP_PASSWORD=... MODEL_WORKFLOW=wan22_diffusers ai-video-edit
 ```
 
 The UI is then at http://localhost:7860. The weights go to the checkout's `models` folder.

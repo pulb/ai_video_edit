@@ -37,7 +37,7 @@ class ComfyModel:
     nodes_hint = ""  # what a ComfyUI that lacks one of them needs, for the error
 
     def __init__(self) -> None:
-        self._template = load_data(self.name, "workflow")
+        self._template = self._load_template()
         self._models = load_data(self.name, "files")
         self._process: Optional[subprocess.Popen] = None
         self._download_status: Optional[downloads.DownloadStatus] = None
@@ -46,6 +46,9 @@ class ComfyModel:
         self._stopping = threading.Event()
 
     # ------------------------------------------------------------ setup
+
+    def _load_template(self) -> dict:
+        return load_data(self.name, "workflow")
 
     def _files(self) -> List[dict]:
         return self._models["files"]
@@ -65,13 +68,17 @@ class ComfyModel:
         """Downloads the missing weight files in the background, then launches ComfyUI."""
         pending = self.pending_downloads()
         if not pending:
-            self._launch_comfy()
+            self._launch()
             return
         status = self._download_status = downloads.DownloadStatus()
         threading.Thread(
-            target=downloads.run_downloads, args=(pending, status, self._stopping, self._launch_comfy),
+            target=downloads.run_downloads, args=(pending, status, self._stopping, self._launch),
             name="model-downloads", daemon=True,
         ).start()
+
+    def _launch(self) -> None:
+        """Runs once the weight files are there: starts what generates (here ComfyUI)."""
+        self._launch_comfy()
 
     def _launch_comfy(self) -> None:
         if self._stopping.is_set():
@@ -115,11 +122,18 @@ class ComfyModel:
                 return SetupProgress(done=False, message=status.message, fraction=status.fraction)
         if self._error:
             return SetupProgress(done=True, error=self._error)
-        if self._process is None:
-            return SetupProgress(done=False, message="Starting")
-        if not self._ready.is_set():
-            return SetupProgress(done=False, message="Starting ComfyUI")
+        message = self._start_message()
+        if message:
+            return SetupProgress(done=False, message=message)
         return SetupProgress()
+
+    def _start_message(self) -> Optional[str]:
+        """What the start after the downloads is doing, None once it is done."""
+        if self._process is None:
+            return "Starting"
+        if not self._ready.is_set():
+            return "Starting ComfyUI"
+        return None
 
     def shutdown(self) -> None:
         self._stopping.set()

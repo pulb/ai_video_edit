@@ -7,13 +7,15 @@ LoadVideo does not resample the frame rate, so a 30 fps clip would otherwise
 play 25% slow in the model's eyes. The prepared clip's sound is also the
 "original" soundtrack of the result, so it lines up with the generated frames.
 
+write_video() saves frames a model generated in-process as MP4;
 to_animated_webp() converts a result for download.
 """
+import itertools
 from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 import av
 import numpy as np
@@ -24,6 +26,7 @@ from ai_video_edit.core.types import FPS, MAX_FRAMES, MIN_FRAMES, canvas_size, s
 
 AUDIO_RATE = 48000
 CRF = "12"  # visually lossless: the model sees this encode's artifacts
+RESULT_CRF = "16"
 WEBP_QUALITY = "90"
 # Browsers play animation frames of 10 ms or less at 100 ms; frames at 50 fps
 # or less are well clear of that, so a faster video's WebP drops frames.
@@ -175,6 +178,21 @@ def prepare_clip(source_path: str) -> PreparedClip:
     width, height = frames[0].size
     print(f"[clip] {count} frames at {FPS} fps, {width}x{height}, sound: {'yes' if audio is not None else 'no'}", flush=True)
     return PreparedClip(path, count, width, height, audio is not None)
+
+
+def write_video(frames: Iterable[np.ndarray], fps: int, path: str) -> None:
+    """Writes (H, W, 3) uint8 RGB frames as H.264 MP4, ready to stream (moov atom first)."""
+    frames = iter(frames)
+    first = next(frames)
+    with av.open(path, "w", options={"movflags": "+faststart"}) as out:
+        video = out.add_stream("libx264", rate=fps, options={"crf": RESULT_CRF, "preset": "medium"})
+        video.height, video.width = first.shape[:2]
+        video.pix_fmt = "yuv420p"
+        for frame in itertools.chain([first], frames):
+            for packet in video.encode(av.VideoFrame.from_ndarray(np.ascontiguousarray(frame), format="rgb24")):
+                out.mux(packet)
+        for packet in video.encode():
+            out.mux(packet)
 
 
 def to_animated_webp(source_path: str) -> str:

@@ -1,0 +1,188 @@
+{
+  "files": [
+    {
+      "role": "pipeline",
+      "name": "model_index.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/model_index.json",
+      "size": 709,
+      "sha256": "8a32439719b9060c7ea0474b515e7b519c149d9a0e78ec28e48efca4925c2e15"
+    },
+    {
+      "role": "pipeline",
+      "name": "scheduler_config.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/scheduler",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/scheduler/scheduler_config.json",
+      "size": 820,
+      "sha256": "40624e058848feddf4bc2da5e8a232668b9a6f4a4939365810bebd9ce0166578"
+    },
+    {
+      "role": "pipeline",
+      "name": "config.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/text_encoder",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/text_encoder/config.json",
+      "size": 806,
+      "sha256": "44a30cc78be96e027977033b302fc167673775989ca6c734affd8c3e61658cc8"
+    },
+    {
+      "role": "pipeline",
+      "name": "model-00001-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/text_encoder",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/text_encoder/model-00001-of-00003.safetensors",
+      "size": 4935812536,
+      "sha256": "a8e861969c7433e707cc5a74065d795d36cca07ec96eb6763eb4083df7248f58"
+    },
+    {
+      "role": "pipeline",
+      "name": "model-00002-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/text_encoder",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/text_encoder/model-00002-of-00003.safetensors",
+      "size": 4983103192,
+      "sha256": "c7646996e3650372784fc55d7a9c9f815cf44132457e8f487819902bb3662d55"
+    },
+    {
+      "role": "pipeline",
+      "name": "model-00003-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/text_encoder",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/text_encoder/model-00003-of-00003.safetensors",
+      "size": 1442935480,
+      "sha256": "3b6b4750b541bd4c91779f4ec71107604dd7338b896acee1ce4a8f02e09e0c7f"
+    },
+    {
+      "role": "pipeline",
+      "name": "model.safetensors.index.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/text_encoder",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/text_encoder/model.safetensors.index.json",
+      "size": 22512,
+      "sha256": "44944817a9a9055a60de879bb54163a8cc137c350116b8a122b3b9ae59ba88cf"
+    },
+    {
+      "role": "pipeline",
+      "name": "special_tokens_map.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/tokenizer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/tokenizer/special_tokens_map.json",
+      "size": 7079,
+      "sha256": "456b58fd240a06c743a7c2cf8008bec501240d68ebd1fc4018ea569505fea270"
+    },
+    {
+      "role": "pipeline",
+      "name": "tokenizer.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/tokenizer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/tokenizer/tokenizer.json",
+      "size": 16837459,
+      "sha256": "20a46ac256746594ed7e1e3ef733b83fbc5a6f0922aa7480eda961743de080ef"
+    },
+    {
+      "role": "pipeline",
+      "name": "tokenizer_config.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/tokenizer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/tokenizer/tokenizer_config.json",
+      "size": 61790,
+      "sha256": "e1b50df0915c97080a6fd94007202946ec95d56c5ca07d378cafd6a00320e169"
+    },
+    {
+      "role": "pipeline",
+      "name": "config.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer/config.json",
+      "size": 558,
+      "sha256": "4e73868f1c9d56061c62a276d783cf357b6a2e4fb395b277326b9cb02edbf957"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model-00001-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer/diffusion_pytorch_model-00001-of-00003.safetensors",
+      "size": 9972826792,
+      "sha256": "ab60a51f04391adac64c7f43b2740d1f1265a9b86cff22aedb4d54721e763176"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model-00002-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer/diffusion_pytorch_model-00002-of-00003.safetensors",
+      "size": 9945166272,
+      "sha256": "6a839e2fbcea7271f1550ed0bef08defd50bbb6e593e6ff7b60138d048b92142"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model-00003-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer/diffusion_pytorch_model-00003-of-00003.safetensors",
+      "size": 8718288888,
+      "sha256": "872dc0673764fe11f4d0ae4823fea741f38fe21984f8840d45404e520868bb4f"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model.safetensors.index.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer/diffusion_pytorch_model.safetensors.index.json",
+      "size": 97307,
+      "sha256": "eff490c0f4d5e2fbc1ad97c75839108284a9b1809915c37c6a2d88a0fe6d6bc9"
+    },
+    {
+      "role": "pipeline",
+      "name": "config.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer_2",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer_2/config.json",
+      "size": 558,
+      "sha256": "4e73868f1c9d56061c62a276d783cf357b6a2e4fb395b277326b9cb02edbf957"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model-00001-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer_2",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer_2/diffusion_pytorch_model-00001-of-00003.safetensors",
+      "size": 9972826792,
+      "sha256": "dfb16e98a09ea517a190c4948693e1df5925679f0e83face9eced0cc3bca9e40"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model-00002-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer_2",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer_2/diffusion_pytorch_model-00002-of-00003.safetensors",
+      "size": 9945166272,
+      "sha256": "69bd915e0b19e5019c3ff8e45feb3c12ead857ee4215e89f3e0f4ada860ee360"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model-00003-of-00003.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer_2",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer_2/diffusion_pytorch_model-00003-of-00003.safetensors",
+      "size": 8718288888,
+      "sha256": "da1a22ba85233d1782638b92701965a7deed17b1255d917978438208571d4c60"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model.safetensors.index.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/transformer_2",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/transformer_2/diffusion_pytorch_model.safetensors.index.json",
+      "size": 97307,
+      "sha256": "eff490c0f4d5e2fbc1ad97c75839108284a9b1809915c37c6a2d88a0fe6d6bc9"
+    },
+    {
+      "role": "pipeline",
+      "name": "config.json",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/vae",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/vae/config.json",
+      "size": 1076,
+      "sha256": "ef1a2a3e4c3872be212ce560d5c2cb96a7a52ae91e4f0605d9b83836f693bbfa"
+    },
+    {
+      "role": "pipeline",
+      "name": "diffusion_pytorch_model.safetensors",
+      "folder": "models/diffusers/wamu_v2_i2v_lightning/vae",
+      "url": "https://huggingface.co/TestOrganizationPleaseIgnore/WAMU_v2_WAN2.2_I2V_LIGHTNING/resolve/f783daef2101e9ddd36994eda9fe0b17558c945f/vae/diffusion_pytorch_model.safetensors",
+      "size": 253806966,
+      "sha256": "39ffe6326a57bbc7c8a704d862e482588e3affc858bdbfc123a91b5ac3a3a42a"
+    },
+    {
+      "role": "frame_interpolation_model",
+      "name": "rife_v4.26.safetensors",
+      "folder": "models/frame_interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
+      "size": 22674688,
+      "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94"
+    }
+  ]
+}
