@@ -120,3 +120,8 @@
     max-width: 720px;
     margin: 0 auto;
 }
+
+/* The download split button: room between the format's name and the arrow. */
+.aive-download > .q-btn:first-child {
+    padding-right: 0.75em;
+}

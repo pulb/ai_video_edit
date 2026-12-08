@@ -93,7 +93,9 @@ Its weights are about 23 GB.
 
 ### Both
 
-- the result is shown in a player and can be downloaded as MP4
+- the result is shown in a player and can be downloaded as an animated WebP
+  (the default; looping, without sound, and at no more than 50 fps, so faster
+  videos keep every second frame) or as the MP4
 - a password login page
 
 At first start the app downloads the missing weights from Hugging Face and

@@ -17,6 +17,7 @@ from nicegui import run as nicegui_run
 
 from ai_video_edit.comfy_model import ComfyModel
 from ai_video_edit.core.errors import GenerationCancelled, GenerationError
+from ai_video_edit.core.media import MediaError, to_animated_webp
 from ai_video_edit.core.paths import WORK_DIR, to_url, trim_work_dir
 from ai_video_edit.core.types import GenerationProgress, ProgressStage
 from ai_video_edit.ui.assets import WIDGET_CSS
@@ -54,22 +55,31 @@ def build_header(model: ComfyModel) -> StatusLine:
             return StatusLine("mt-3")
 
 
+# The download formats: (label on the button, entry in its menu, icon).
+DOWNLOAD_FORMATS = {
+    "webp": ("WebP", "Animated WebP (no sound)", "animation"),
+    "mp4": ("MP4", "MP4 (H.264)", "movie"),
+}
+DEFAULT_DOWNLOAD_FORMAT = "webp"
+
+
 @dataclass
 class ResultCard:
     box: ui.element
     video: ui.video
     placeholder: ui.label
-    download_btn: ui.button
+    download_btn: ui.dropdown_button
     progress: StatusLine
     path: Optional[str] = None
     seed: Optional[int] = None
+    webp_path: Optional[str] = None  # the result as WebP, made on its first download in that format
 
     def set_busy(self, busy: bool) -> None:
         """While a generation runs, its progress takes the empty frame's placeholder text's place."""
         self.placeholder.set_visibility(not busy and self.path is None)
 
     def show(self, path: str, seed: int) -> None:
-        self.path, self.seed = path, seed
+        self.path, self.seed, self.webp_path = path, seed, None
         self.video.set_source(to_url(path))
         self.video.set_visibility(True)
         self.placeholder.set_visibility(False)
@@ -87,22 +97,62 @@ def build_result_card(placeholder_text: str, download_stem: str) -> ResultCard:
             progress = StatusLine("aive-progress-overlay")
         with ui.row().classes("w-full items-center no-wrap gap-0"):
             ui.space()
+            # Split: the icon downloads in the chosen format, the arrow opens the choice.
             download_btn = (
-                ui.button("Download", icon="download", color=GROUP_BG)
-                .props('unelevated dense no-caps size=md text-color=primary aria-label="Download the video"')
-                .classes("text-xs q-px-sm")
+                ui.dropdown_button("", icon="download", color=GROUP_BG, split=True, auto_close=True)
+                # A title, not a tooltip: the dropdown's children make up its menu.
+                .props('unelevated dense no-caps size=md text-color=primary aria-label="Download the video" '
+                       'toggle-aria-label="Choose the download format" title="Download the video"')
+                .classes("text-xs aive-download")
             )
+            with download_btn, ui.list().props("dense").style("min-width: 190px"):
+                format_items = {}
+                for fmt, (_, label, icon) in DOWNLOAD_FORMATS.items():
+                    with ui.item(on_click=lambda fmt=fmt: select_format(fmt)) as item:
+                        with ui.item_section().props("avatar").style("min-width: 32px"):
+                            ui.icon(icon)
+                        ui.item_section(label)
+                    format_items[fmt] = item
     card = ResultCard(box, video, placeholder, download_btn, progress)
     download_btn.set_enabled(False)
+    download_format = DEFAULT_DOWNLOAD_FORMAT
 
-    def download() -> None:
+    def select_format(choice: str) -> None:
+        nonlocal download_format
+        download_format = choice
+        download_btn.set_text(DOWNLOAD_FORMATS[choice][0])
+        for fmt, item in format_items.items():
+            if fmt == choice:
+                item.props("active")
+            else:
+                item.props(remove="active")
+
+    async def download() -> None:
         if not card.path:
             ui.notify("No video to download yet.", type="negative")
             return
+        path = card.path
+        if download_format == "webp":
+            if card.webp_path is None:
+                note = ui.notification("Converting to WebP…", spinner=True, timeout=None)
+                download_btn.disable()
+                try:
+                    webp_path = await nicegui_run.io_bound(to_animated_webp, path)
+                except MediaError as e:
+                    ui.notify(str(e), type="negative")
+                    return
+                finally:
+                    note.dismiss()
+                    download_btn.set_enabled(card.path is not None)
+                if card.path != path:  # a new result came in meanwhile
+                    return
+                card.webp_path = webp_path
+            path = card.webp_path
         # The file's regular address, not a single-use link: phone browsers
         # may fetch a download twice, and the second fetch of such a link fails.
-        ui.download.from_url(to_url(card.path), filename=f"{download_stem}_{card.seed}{Path(card.path).suffix}")
+        ui.download.from_url(to_url(path), filename=f"{download_stem}_{card.seed}{Path(path).suffix}")
 
+    select_format(download_format)
     download_btn.on_click(download)
     return card
 
@@ -163,7 +213,7 @@ def run(model: ComfyModel) -> None:
                 result = await nicegui_run.io_bound(model.generate, params, set_progress, cancel)
                 form.seed.show(result.actual_seed)
                 result_card.show(result.video_path, result.actual_seed)
-                # The uploads and the result on show must outlive the trim.
+                # The uploads and the result on show must outlive the trim; its WebP is made later.
                 in_use = [*form.uploads(params), result.video_path]
                 await nicegui_run.io_bound(trim_work_dir, RECENT_FILES_KEPT, in_use)
             except GenerationCancelled:

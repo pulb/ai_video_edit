@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The frame grid and canvas rules, and prepare_clip() on clips made here (needs PyAV, which ComfyUI brings)."""
+"""The frame grid and canvas rules, and prepare_clip() and to_animated_webp() on clips made here (needs PyAV, which ComfyUI brings)."""
 import os
 import tempfile
 import unittest
@@ -35,7 +35,9 @@ class GridTest(unittest.TestCase):
 
 
 @unittest.skipIf(av is None, "PyAV is not installed")
-class PrepareClipTest(unittest.TestCase):
+class ClipTestCase(unittest.TestCase):
+    """Makes test clips; has no tests of its own."""
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
 
@@ -65,6 +67,8 @@ class PrepareClipTest(unittest.TestCase):
                     out.mux(packet)
         return path
 
+
+class PrepareClipTest(ClipTestCase):
     def test_30fps_clip_is_resampled_and_trimmed(self):
         from ai_video_edit.core.media import prepare_clip
 
@@ -108,3 +112,50 @@ class PrepareClipTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnimatedWebpTest(ClipTestCase):
+    def frames(self, path):
+        """The WebP's frames as (bar position, duration in ms), and its loop count."""
+        with Image.open(path) as im:
+            out = []
+            for i in range(im.n_frames):
+                im.seek(i)
+                im.load()
+                bar = np.where(np.asarray(im.convert("RGB"))[90, :, 0] > 128)[0]
+                out.append((int(bar.min()), im.info["duration"]))
+            return out, im.info.get("loop")
+
+    def test_same_frames_and_timing(self):
+        from ai_video_edit.core.media import to_animated_webp
+
+        path = to_animated_webp(self.make("a.mp4", 16, 2, tone=True))
+        self.assertTrue(path.endswith(".webp"))
+        frames, loop = self.frames(path)
+        self.assertEqual(loop, 0)  # forever
+        self.assertEqual(len(frames), 32)
+        self.assertAlmostEqual(sum(d for _, d in frames), 2000, delta=2)
+        for k in (0, 5, 31):
+            self.assertAlmostEqual(frames[k][0], 4 * k, delta=2)
+
+    def test_fast_video_keeps_every_second_frame(self):
+        from ai_video_edit.core.media import WEBP_MAX_FPS, to_animated_webp
+
+        frames, _ = self.frames(to_animated_webp(self.make("a.mp4", 96, 1, tone=False)))
+        self.assertEqual(len(frames), 48)
+        self.assertGreaterEqual(min(d for _, d in frames), 1000 // WEBP_MAX_FPS)
+        self.assertAlmostEqual(sum(d for _, d in frames), 1000, delta=2)
+        for k in (0, 10, 47):
+            self.assertAlmostEqual(frames[k][0], (4 * 2 * k) % 320, delta=2)
+
+    def test_refused(self):
+        from ai_video_edit.core.media import MediaError, to_animated_webp
+        from ai_video_edit.core.paths import WORK_DIR
+
+        before = set(WORK_DIR.iterdir())
+        not_a_video = os.path.join(self.tmp, "x.mp4")
+        with open(not_a_video, "w") as f:
+            f.write("no video")
+        with self.assertRaises(MediaError):
+            to_animated_webp(not_a_video)
+        self.assertEqual(set(WORK_DIR.iterdir()), before)  # nothing left behind
