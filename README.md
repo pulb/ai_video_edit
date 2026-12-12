@@ -87,11 +87,13 @@ built on Wan 2.2 Fun VACE's low-noise model (bf16), with lightx2v's and rCM's
 4-step LoRAs and community NSFW LoRAs merged in, plus the text encoder and the
 VAE. The workflow follows its example and the sampling stored in the
 checkpoint: one sampler, 4 steps at CFG 1 (`dpmpp_sde`, `beta`), shift 8, at
-16 fps. The start (and last) image reach the model through VACE
+16 fps. The merged speed-up LoRAs and the missing high-noise model slow the
+motion down, so it also offers 20 and 24 fps: the same duration then has more
+frames (1.25× or 1.5× the generation time), played faster. The start (and last) image reach the model through VACE
 (`WanVaceToVideo`): a control video with the images and grey frames between,
 and a mask that keeps the images. The example makes these with a custom node
 (`WanVideoVACEStartToEndFrame`); here ComfyUI's built-in nodes make the same.
-It has the same inputs as `wan22_rapid`.
+It has the same inputs as `wan22_rapid`, plus the frame rate.
 
 Its weights are about 23 GB.
 
