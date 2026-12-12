@@ -97,6 +97,7 @@ class ImageToVideoModel(ComfyModel):
     name = "wan22_i2v"
     display_name = "Wan 2.2 I2V A14B"
     fps = I2V_FPS
+    fps_options: Tuple[int, ...] = ()  # other frame rates a request may ask for
     qualities = tuple(RECIPES)
     required_nodes = [
         "WanImageToVideo", "WanFirstLastFrameToVideo", "FrameInterpolationModelLoader", "FrameInterpolate",
@@ -116,6 +117,9 @@ class ImageToVideoModel(ComfyModel):
             raise GenerationError(f"The resolution must be one of {', '.join(I2V_RESOLUTIONS)}.")
         if params.interpolation not in INTERPOLATIONS:
             raise GenerationError(f"The frame interpolation must be one of {', '.join(f'{m}×' for m in INTERPOLATIONS)}.")
+        if params.fps not in (None, self.fps, *self.fps_options):
+            rates = sorted({self.fps, *self.fps_options})
+            raise GenerationError(f"The frame rate must be one of {', '.join(f'{r} fps' for r in rates)}.")
 
     def build(
         self, image_name: str, end_image_name: Optional[str], canvas: Tuple[int, int], params: ImageToVideoParams, seed: int,
@@ -151,8 +155,9 @@ class ImageToVideoModel(ComfyModel):
         seed = self._seed(params.seed)
         end_name = comfy_client.upload_file(params.end_image_path) if params.end_image_path else None
         workflow = self.build(comfy_client.upload_file(params.image_path), end_name, canvas, params, seed)
+        fps = params.fps or self.fps
         print(
-            f"[{self.name}] {canvas[0]}x{canvas[1]} {i2v_frames(params.seconds, self.fps)} frames "
+            f"[{self.name}] {canvas[0]}x{canvas[1]} {i2v_frames(params.seconds, fps)} frames at {fps} fps "
             f"last_image={bool(end_name)} quality={params.quality.value} interpolation={params.interpolation}x seed={seed}",
             flush=True,
         )
