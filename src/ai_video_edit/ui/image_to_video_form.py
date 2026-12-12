@@ -7,7 +7,7 @@ from nicegui import ui
 from ai_video_edit.core.errors import GenerationError
 from ai_video_edit.core.types import (
     DEFAULT_INTERPOLATION, DEFAULT_NEGATIVE_PROMPT, I2V_DEFAULT_RESOLUTION, I2V_DEFAULT_SECONDS, I2V_FPS, I2V_MAX_SECONDS,
-    I2V_MIN_SECONDS, I2V_RESOLUTIONS, MIN_IMAGE_SIDE, RAPID_FPS, ImageToVideoParams, Quality,
+    I2V_MIN_SECONDS, I2V_RESOLUTIONS, MEGA_FPS_OPTIONS, MIN_IMAGE_SIDE, RAPID_FPS, ImageToVideoParams, Quality,
 )
 from ai_video_edit.core.uploads import image_size
 from ai_video_edit.ui.building_blocks import CARD_CLASSES, PhotoSlot, SeedFields, hint, info_button, section_title
@@ -33,9 +33,15 @@ QUALITY_INFO = (
     "the motion, without them, and the rest with them. Full runs without them."
 )
 INTERPOLATION_INFO = (
-    "The model generates {fps} frames per second. Frame interpolation (RIFE) adds frames between them for "
-    "smoother motion; it takes a few seconds and does not change the length."
+    "Frame interpolation (RIFE) adds frames between the generated ones for smoother motion; it multiplies the frame "
+    "rate, takes a few seconds and does not change the length."
 )
+FPS_INFO = (
+    "The speed-up built into the model slows the motion down. A higher frame rate plays the frames faster, so the "
+    "motion is quicker; the video keeps its duration by having more frames, which takes longer to generate."
+)
+MEGA_FPS_LABELS = {16: "16 fps (the model's own)", 20: "20 fps (faster motion, 1.25× the time)",
+                   24: "24 fps (fastest motion, 1.5× the time)"}
 DURATION_INFO = "The model is trained on 5-second videos; longer ones can loop or drift."
 RAPID_NOTE = (
     "Phr00t's Rapid AIO (NSFW version): one merged model with the speed-up built in, 4 steps without guidance, so no negative "
@@ -57,6 +63,7 @@ class ImageToVideoForm:
     result_placeholder = "The generated video appears here"
     download_stem = "image_to_video"
     fps = I2V_FPS
+    fps_options: Optional[Dict[int, str]] = None  # None: fps only, no choice
     quality_options: Optional[Dict[str, str]] = QUALITY_OPTIONS  # None: Turbo only, no choice
     uses_negative_prompt = True
     note = ""  # shown above the settings
@@ -92,9 +99,14 @@ class ImageToVideoForm:
                 with ui.row().classes("w-full items-center no-wrap gap-0"):
                     self.quality = ui.select(self.quality_options, value=Quality.TURBO.value, label="Quality").props("outlined dark").classes("flex-1")
                     info_button(QUALITY_INFO)
+            self.frame_rate = None
+            if self.fps_options:
+                with ui.row().classes("w-full items-center no-wrap gap-0"):
+                    self.frame_rate = ui.select(self.fps_options, value=self.fps, label="Frame rate").props("outlined dark").classes("flex-1")
+                    info_button(FPS_INFO)
             with ui.row().classes("w-full items-center no-wrap gap-0"):
                 self.interpolation = ui.select(interpolation_options(self.fps), value=DEFAULT_INTERPOLATION, label="Frame interpolation").props("outlined dark").classes("flex-1")
-                info_button(INTERPOLATION_INFO.format(fps=self.fps))
+                info_button(INTERPOLATION_INFO)
             with ui.column().classes("w-full gap-0"):
                 with ui.row().classes("w-full items-center no-wrap gap-0"):
                     ui.label("Duration in seconds").classes("text-xs text-gray-400")
@@ -104,6 +116,15 @@ class ImageToVideoForm:
             self.seed = SeedFields(randomize=True)
         for field in (self.resolution, self.interpolation, self.seconds):
             field.on_value_change(lambda _: self._update_info())
+        if self.frame_rate:
+            self.frame_rate.on_value_change(lambda _: self._on_frame_rate())
+        self._update_info()
+
+    def _frame_rate(self) -> int:
+        return int(self.frame_rate.value) if self.frame_rate else self.fps
+
+    def _on_frame_rate(self) -> None:
+        self.interpolation.set_options(interpolation_options(self._frame_rate()))
         self._update_info()
 
     def _on_start_image(self, path: Optional[str]) -> None:
@@ -115,7 +136,8 @@ class ImageToVideoForm:
 
     def _update_info(self) -> None:
         self.info.set_text(describe_i2v(
-            self._start_size, self.resolution.value, float(self.seconds.value), int(self.interpolation.value), self.fps,
+            self._start_size, self.resolution.value, float(self.seconds.value), int(self.interpolation.value),
+            self._frame_rate(),
         ))
 
     def params(self) -> ImageToVideoParams:
@@ -133,6 +155,7 @@ class ImageToVideoForm:
             resolution=self.resolution.value,
             quality=Quality(self.quality.value) if self.quality else Quality.TURBO,
             interpolation=int(self.interpolation.value),
+            fps=self._frame_rate() if self.frame_rate else None,
             seed=self.seed.value(),
         )
 
@@ -150,6 +173,7 @@ class RapidImageToVideoForm(ImageToVideoForm):
 
 
 class MegaImageToVideoForm(ImageToVideoForm):
+    fps_options = {fps: MEGA_FPS_LABELS[fps] for fps in MEGA_FPS_OPTIONS}
     quality_options = None
     uses_negative_prompt = False
     note = MEGA_NOTE

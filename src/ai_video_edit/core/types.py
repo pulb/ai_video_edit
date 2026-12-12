@@ -34,6 +34,8 @@ DEFAULT_PROMPT = (
 I2V_FPS = 16
 # Phr00t's Rapid AIO I2V merge is mostly SkyReels V2 I2V, a Wan 2.1 fine-tune at 24 fps, and its example workflow saves 24 fps.
 RAPID_FPS = 24
+# Rapid AIO Mega's frame rates: its speed-up slows the motion, which a higher rate (with more frames) offsets.
+MEGA_FPS_OPTIONS = (16, 20, 24)
 I2V_FRAME_STEP = 4
 I2V_CANVAS_MULTIPLE = 16
 I2V_MIN_SECONDS = 1.0
@@ -131,7 +133,10 @@ class SwapParams:
 
 @dataclass(frozen=True)
 class ImageToVideoParams:
-    """One image-to-video generation. end_image_path, if set, is the last frame; seed None means a random one."""
+    """
+    One image-to-video generation. end_image_path, if set, is the last frame;
+    fps None means the model's own; seed None means a random one.
+    """
 
     image_path: str
     prompt: str
@@ -141,6 +146,7 @@ class ImageToVideoParams:
     resolution: str = I2V_DEFAULT_RESOLUTION
     quality: Quality = Quality.TURBO
     interpolation: int = DEFAULT_INTERPOLATION
+    fps: Optional[int] = None
     seed: Optional[int] = None
 
 

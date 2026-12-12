@@ -88,6 +88,13 @@ class BuildWorkflowTest(unittest.TestCase):
             self.assertEqual((wf[node]["inputs"]["width"], wf[node]["inputs"]["height"]), (832, 480))
         self.assertEqual(wf["53"]["inputs"], {"images": ["50", 0], "fps": 16.0})
 
+    def test_frame_rate(self):
+        for fps, length in ((20, 101), (24, 121)):
+            with self.subTest(fps=fps):
+                wf = self.build(fps=fps, interpolation=2)
+                self.assertEqual(wf["30"]["inputs"]["length"], length)
+                self.assertEqual(wf["53"]["inputs"]["fps"], 2.0 * fps)
+
     def test_template_is_not_changed(self):
         self.build(end="e_up.png")
         self.assertEqual(template()["30"]["inputs"]["control_video"], ["38", 0])
@@ -118,6 +125,13 @@ class GenerateTest(unittest.TestCase):
         for quality in (Quality.FULL, Quality.BALANCED):
             with self.subTest(quality=quality), self.assertRaises(GenerationError):
                 self.run_generate(ImageToVideoParams(self.image, "a wave", quality=quality))
+
+    def test_frame_rates(self):
+        for fps in (None, 16, 20, 24):
+            with self.subTest(fps=fps):
+                self.run_generate(ImageToVideoParams(self.image, "a wave", fps=fps))
+        with self.assertRaisesRegex(GenerationError, "16 fps, 20 fps, 24 fps"):
+            self.run_generate(ImageToVideoParams(self.image, "a wave", fps=30))
 
     def test_needs_vace(self):
         self.assertIn("WanVaceToVideo", MegaImageToVideoModel.required_nodes)

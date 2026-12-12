@@ -210,6 +210,7 @@ class GenerateTest(unittest.TestCase):
             ImageToVideoParams(self.image, " "),
             ImageToVideoParams(self.image, "a wave", resolution="4K"),
             ImageToVideoParams(self.image, "a wave", interpolation=3),
+            ImageToVideoParams(self.image, "a wave", fps=24),
             ImageToVideoParams(self.image, "a wave", seed=SEED_MAX + 1),
             ImageToVideoParams(small, "a wave"),
             ImageToVideoParams(os.path.join(self.tmp, "missing.png"), "a wave"),
